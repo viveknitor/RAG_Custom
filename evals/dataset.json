@@ -1,0 +1,17 @@
+[
+  {
+    "query": "How does HnswVectorIndex handle concurrent reads and writes?",
+    "expected_doc_ids": ["rag_client_server_plan.md"],
+    "reference_answer": "HnswVectorIndex is guarded by std::shared_mutex so multiple concurrent searches can acquire shared locks while writes acquire a unique lock."
+  },
+  {
+    "query": "What nodes are in the StateGraph pipeline?",
+    "expected_doc_ids": ["rag_client_server_plan.md"],
+    "reference_answer": "The StateGraph executes retrieve -> grade_context -> generate or fallback."
+  },
+  {
+    "query": "How are Gemini API requests authenticated in the C++ backend?",
+    "expected_doc_ids": ["rag_client_server_plan.md"],
+    "reference_answer": "Requests to generativelanguage.googleapis.com are authenticated using the GEMINI_API_KEY via the x-goog-api-key header."
+  }
+]

@@ -1,0 +1,219 @@
+[
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md",
+      "web_elaws_health_benefits_advisor_for_employer.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What specific health insurance regulations govern pre-existing conditions under the ACA compared to older plans, and what exceptions or limits historically applied regarding late enrollment?",
+    "reference_answer": "Under the Affordable Care Act (ACA), it is illegal for health insurance companies to deny coverage or charge more for pre-existing health conditions, and pregnancy is no longer considered a pre-existing condition. However, older plans may still feature pre-existing condition exclusion periods, and short-term health plans typically do not cover pre-existing conditions. Historically, HIPAA guidelines allowed insurers to refuse coverage for pre-existing conditions for up to the first 12 months after enrollment, or up to 18 months in the case of a late enrollee."
+  },
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md",
+      "web_elaws_health_benefits_advisor_for_employer.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "How can an individual minimize a pre-existing condition exclusion period under group health plans, and what are the strict timeframes where exclusions cannot be applied to newborns or adopted children?",
+    "reference_answer": "Individuals can minimize the pre-existing condition exclusion period by proving they had creditable coverage prior to joining the new plan, typically using a certificate of continuous coverage or other proof from their previous insurer. Furthermore, a pre-existing condition exclusion cannot be applied to a newborn, adopted child, or child placed for adoption if that child obtains health coverage within 30 days of birth, adoption, or placement and does not later experience a significant break in coverage."
+  },
+  {
+    "expected_doc_ids": [
+      "web_breaking_down_common_commercial_general_li.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What are the common exclusions under coverage A of a Commercial General Liability (CGL) policy regarding intentional business activities and contractual agreements?",
+    "reference_answer": "Under coverage A of a CGL policy, expected or intended injuries are excluded, meaning if an organization intentionally engages in business activities that could reasonably be expected to cause third-party bodily injuries or property damage, the policy will not cover the resulting claims. Additionally, contractual liability is excluded; if an organization assumes the liability of another party in a contractual agreement, CGL coverage cannot be utilized for lawsuits involving bodily injuries or property damage made against that specific party."
+  },
+  {
+    "expected_doc_ids": [
+      "web_breaking_down_common_commercial_general_li.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "How do CGL insurance policies handle third-party bodily injury and property damage claims arising from commercial vehicle accidents versus mobile equipment operations?",
+    "reference_answer": "CGL insurance policies exclude coverage for accidents on the road involving commercial vehicles (whether leased or owned) utilized in the course of usual business activities, requiring a standalone commercial auto policy instead. Similarly, CGL insurance does not cover incidents where the operation of mobile equipment (such as tractors or forklifts) causes third-party bodily injuries or property damage, which instead requires a CGL insurance endorsement or a separate specialized policy."
+  },
+  {
+    "expected_doc_ids": [
+      "web_residential_property_claims_guide_californ.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.85
+    },
+    "query": "What steps are recommended when managing a residential property damage claim after a loss, specifically regarding protecting the property and documenting personal property?",
+    "reference_answer": "After a property loss, one of the most important initial steps is to protect the property by making temporary repairs to prevent further damage, such as covering damaged roofs, walls, doors, and windows with plastic sheeting or plywood. For personal property, you should make lists of all damaged items, including brand names and model numbers of appliances and electronic equipment, take photographs of the damage if possible, and include items like clothing, sports equipment, tools, china, linens, outside furniture, holiday decorations, and hobby materials."
+  },
+  {
+    "expected_doc_ids": [
+      "web_residential_property_claims_guide_californ.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What questions should a policyholder ask when contacting their insurance agent after property damage, and what formal statement might the insurance adjuster require them to complete?",
+    "reference_answer": "After reporting property damage, a policyholder should ask questions such as: Does my policy cover the property damage to my home? How long will it take to process my claim? Will I need to obtain estimates for repairs to the structure? And what is my deductible? Following this, the insurance company may send a formal \"proof of loss\" form for the policyowner to complete, which provides the insurer with information to determine the extent of its liability."
+  },
+  {
+    "expected_doc_ids": [
+      "web_residential_property_claims_guide_californ.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What specific expenses are eligible under the 'loss-of-use' portion of a homeowners policy when a property is unsafe for occupancy, and how must they be managed?",
+    "reference_answer": "When a property is not safe for occupancy, extra costs associated with relocation can be covered under additional living expenses (loss-of-use portion). Eligible expenses include emergency shelter, food and housing costs, telephone or utility installation costs in a temporary residence, extra transportation costs to and from work or school, relocation and storage expenses, and furniture rental for temporary residence. Policyholders must keep all bills and receipts to account for these covered expenses, and any advance payments received will count toward the final claim settlement."
+  },
+  {
+    "expected_doc_ids": [
+      "web_elaws_health_benefits_advisor_for_employer.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.9
+    },
+    "query": "Under what conditions can a health insurance pre-existing condition exclusion be applied based on recent medical advice, and how does this relate to HMO affiliation periods and genetic information?",
+    "reference_answer": "A pre-existing condition exclusion may be applied to a condition only if medical advice, diagnosis, care, or treatment was recommended or received within the 6 months immediately before the enrollment date in the plan. Furthermore, a pre-existing exclusion cannot be applied to genetic information in the absence of a diagnosis. Additionally, if a plan provides coverage through an HMO that has an affiliation period, the plan is prohibited from applying a pre-existing condition exclusion entirely."
+  },
+  {
+    "expected_doc_ids": [
+      "web_elaws_health_benefits_advisor_for_employer.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What are the regulatory constraints on the maximum duration of a pre-existing condition exclusion period for standard enrollees versus late enrollees under group health plans?",
+    "reference_answer": "Under group health plan regulations, a pre-existing condition exclusion cannot be longer than 12 months from the individual's enrollment date. However, for a late enrollee, the maximum allowable duration for a pre-existing condition exclusion period can extend up to 18 months."
+  },
+  {
+    "expected_doc_ids": [
+      "web_faq_s_about_property_damage_insurance_clai.md",
+      "web_residential_property_claims_guide_californ.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.85
+    },
+    "query": "What preventative measures and professional assistance are recommended when dealing with property damage insurance claims and asset valuation?",
+    "reference_answer": "When handling property damage insurance claims, one of the most critical immediate actions is protecting the property by making temporary repairs, such as covering damaged areas with plastic sheeting or plywood to prevent further damage. If you need assistance in documenting and valuing your losses, you can consider hiring a public adjuster and negotiating a fair fee, which is typically around 7-10% of the settlement amount."
+  },
+  {
+    "expected_doc_ids": [
+      "web_pre_existing_conditions.md",
+      "web_understanding_pre_existing_condition_exclu.md",
+      "web_elaws_health_benefits_advisor_for_employer.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What regulatory protections established by the ACA apply to health insurance coverage for pregnancies, and how do health plan definitions address pre-existing medical conditions prior to enrollment?",
+    "reference_answer": "Under the ACA, it is illegal for a health insurance company to deny coverage because of a pre-existing condition, and pregnancy is explicitly no longer considered a pre-existing condition under ACA rules. A pre-existing condition exclusion is defined as a limitation or exclusion of benefits for a medical condition that existed prior to an individual's enrollment date in a health plan."
+  },
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md",
+      "web_elaws_health_benefits_advisor_for_employer.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "How do insurers provide formal notice regarding pre-existing condition exclusions, and what criteria must be met to ensure compliance using Department of Labor model notices?",
+    "reference_answer": "Insurers are required to provide a written notice indicating that a pre-existing condition applies, with the exclusion period countdown beginning immediately after any plan-required waiting period. To ensure compliance with regulatory requirements, group health plans or health insurance issuers can use the Department of Labor's developed model general notice and model individual notice of pre-existing condition exclusion, provided they are used correctly."
+  },
+  {
+    "expected_doc_ids": [
+      "web_breaking_down_common_commercial_general_li.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.9
+    },
+    "query": "What commercial general liability policy limitations apply to organizations held responsible for nonprofessional negligent acts, and what expenses can CGL coverage help reimburse?",
+    "reference_answer": "Commercial general liability (CGL) insurance provides financial protection if an organization is held liable for injuring third parties or damaging their property amid nonprofessional negligent acts or standard business operations, as well as for personal and advertising injuries. When these incidents occur, CGL coverage can help reimburse various expenses incurred, including legal defense costs, compensatory damages, and punitive damages, though the policy still comes with specific exclusions and limitations."
+  },
+  {
+    "expected_doc_ids": [
+      "web_residential_property_claims_guide_californ.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.85
+    },
+    "query": "What immediate recovery procedures should a policyholder initiate when facing property damage, and what options exist if they do not agree with the insurance settlement offer?",
+    "reference_answer": "After a property loss, a policyholder should immediately protect the property by making temporary repairs to prevent further damage (such as covering damage with plastic sheeting or plywood) and report the damage to their insurance company agent or representative. If they do not agree with the settlement offer, they can know their rights under the Unfair Practices Act and Fair Claims Settlement Practices Regulations, talk to the claims manager, contact the California Department of Insurance, or consult an attorney."
+  },
+  {
+    "expected_doc_ids": [
+      "web_life_insurance_claim_documents_not_receive.md",
+      "web_residential_property_claims_guide_californ.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.9
+    },
+    "query": "What documentation standards and response strategies are associated with unresolved life insurance claims when documents are allegedly missing?",
+    "reference_answer": "When dealing with situations where life insurance companies claim they never received documents, policyholders can learn five ways to respond, which include providing proof, resubmission, and escalation. Similarly, in property claims, documenting losses thoroughly through itemized lists, model numbers, brands, photographs, and keeping all bills and receipts is essential for validating claims against insurer disputes."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What is the exact reimbursement rate charged by public adjusters when hired to document and value losses for marine cargo insurance claims?",
+    "reference_answer": "Insufficient context in provided sources."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What are the specific penalty fees imposed on health insurance companies by the ACA for failing to process short-term health plan claims within 14 business days?",
+    "reference_answer": "Insufficient context in provided sources."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "Which federal agency administers the mandatory certification process for commercial general liability drone operators in aviation accidents?",
+    "reference_answer": "Insufficient context in provided sources."
+  }
+]

@@ -1,0 +1,289 @@
+[
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How does continuous batching handle mixed-length output sequences compared to static batching, and what are the specific scheduling mechanics involved?",
+    "reference_answer": "Unlike static batching which forces all requests in a batch to wait until the slowest/longest sequence finishes (leading to wasted compute and high latency), continuous batching (or in-flight batching) uses iteration-level scheduling to let each sequence finish independently. As soon as any sequence finishes generating tokens, the server immediately inserts a new request in its place, changing batch composition dynamically at each decoding iteration and avoiding idle GPU time."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What are the configuration parameters required to set up dynamic batching, and how do they determine when a batch is executed?",
+    "reference_answer": "Dynamic batching is set up using a preset maximum batch size and a waiting time window (timer) starting from the reception of the first request. A batch executes as soon as either the maximum batch size is reached or the maximum time window elapses, whichever happens first."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How does chunked prefill resolve the scheduling conflict that arises when a new request with a long prompt arrives during active decoding?",
+    "reference_answer": "Chunked prefill resolves the conflict by splitting a long prompt into smaller token ranges (chunks) and scheduling them across multiple iterations instead of processing the entire prompt in a single prefill pass. Each chunk extends the KV cache of the request, allowing active decode requests to continue without long pauses."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md",
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md",
+      "web_how_continuous_batching_enables_23x_throug.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "Why is LLM inference memory-IO bound rather than compute bound, and how does batching mitigate this performance bottleneck?",
+    "reference_answer": "LLM inference is memory-IO bound because much of the GPU's memory bandwidth and time is spent loading heavy model weights and parameters from memory rather than performing raw computations on activations. Batching mitigates this bottleneck by sharing the heavy cost of loading model parameters across multiple independent requests or sets of activations processed simultaneously."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md",
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What are the primary operational characteristics and drawbacks of static batching in production environments?",
+    "reference_answer": "Static batching waits until a fixed, predetermined number of requests arrive before processing them together as a single batch. Its major drawbacks include forcing early requests to wait indefinitely for the slowest or last arriving request, causing increased latency, wasted GPU compute resources, and making it unsuitable for latency-sensitive live traffic."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md",
+      "web_how_continuous_batching_enables_23x_throug.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 0.95
+    },
+    "query": "How do framework implementations such as vLLM, SGLang, and TensorRT-LLM utilize continuous batching to optimize hardware occupancy?",
+    "reference_answer": "These frameworks implement continuous (in-flight or persistent) batching using iteration-level scheduling. They dynamically swap out completed sequences within a batch and insert new requests immediately, maximizing GPU occupancy and eliminating the idle time caused by waiting for the longest sequence."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md",
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What specific operational trade-offs exist between throughput and latency when choosing between dynamic batching and continuous batching?",
+    "reference_answer": "Dynamic batching balances throughput and latency by using a time window, but still suffers from the longest request dictating when a batch finishes. Continuous batching eliminates idle wait times by swapping completed sequences per iteration, achieving significantly higher throughput while concurrently reducing latency metrics like p50."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md",
+      "web_how_continuous_batching_enables_23x_throug.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How does the prefill phase of an LLM request utilize GPU parallel compute differently than the subsequent token generation decoding loop?",
+    "reference_answer": "The initial prefill phase processes the entire prompt token sequence in a single pass, pre-computing attention inputs and efficiently utilizing the GPU's parallel compute because prompt tokens can be computed independently. In contrast, the decoding loop is iterative, generating a single completion token at a time across multiple forward passes."
+  },
+  {
+    "expected_doc_ids": [
+      "web_how_continuous_batching_enables_23x_throug.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What are the primary factors that dictate the upper bound of batch size and concurrency when serving an LLM of a specific parameter size on a GPU?",
+    "reference_answer": "The upper bound of batch size is constrained by the remaining high-bandwidth GPU memory after loading the base model parameters, scaled by the parameter size and the length of the token sequence (including the KV cache state and intermediate computations)."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "Why is naive batching (or lack of batching) inadequate for high-throughput production serving even though it is simple to implement?",
+    "reference_answer": "Naive batching processes requests one at a time in the order received, leaving the vast majority of the GPU's capacity and memory bandwidth sitting idle, which severely limits overall system throughput in production."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How does chunked prefill maintain mathematical equivalence to processing a prompt in a single pass while altering the execution timeline?",
+    "reference_answer": "Chunked prefill splits the prompt into token chunks and extends the KV cache iteratively; because each chunk attends to all earlier prompt tokens processed previously through the KV cache, the underlying attention computation remains mathematically identical to a single-pass prefill."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_batching_from_first_principles.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What distinguishes the role of non-attention operations from attention layers during the token processing pipeline of a language model?",
+    "reference_answer": "Non-attention operations like layer normalization or matrix multiplication are token-wise, processing each token independently without letting tokens influence each other. Attention layers are the sole operations where different tokens in a sequence interact and influence one another."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_batching_from_first_principles.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How are input text tokens transformed into query, key, and value state tensors within the foundational attention mechanism of an LLM?",
+    "reference_answer": "Input tokens with hidden dimension d are represented as an input tensor, which is then projected by three separate matrices—the query projection (W_q), key projection (W_k), and value projection (W_v)—to produce the Q, K, and V state tensors."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 0.9
+    },
+    "query": "What specific model architecture and modality guidelines govern the production selection between continuous batching and dynamic batching?",
+    "reference_answer": "Continuous batching is recommended for most LLM deployments due to variable output lengths and iterative generation, whereas dynamic batching is typically suited for other generative models and architectures (such as Stable Diffusion XL) where request inference times are more uniform."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_batching_from_first_principles.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How does the inclusion of a special beginning-of-sequence (<bos>) token affect the tensor shape representation of an input prompt sequence?",
+    "reference_answer": "The <bos> token is added at the start of the prompt to denote the beginning of a conversation, increasing the total sequence length (n) of the input tensor x, which results in a tensor shape of [1, n, d] where 1 is the batch size and d is the hidden dimension."
+  },
+  {
+    "expected_doc_ids": [
+      "web_how_continuous_batching_enables_23x_throug.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What role do model quantization strategies and techniques like FlashAttention play in alleviating memory-related performance constraints during LLM inference?",
+    "reference_answer": "Quantization (such as moving from 16-bit to 8-bit representations) halves model memory usage to double the space available for larger batch sizes. FlashAttention optimizes throughput by reorganizing the attention computation itself to require less memory-IO without modifying model weights."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "Why does a standard streaming application experience temporary output pauses when handling concurrent client requests without chunked prefill?",
+    "reference_answer": "Without chunked prefill, when a new request arrives with a long prompt, the server must process the entire prompt in a single prefill iteration. This blocks the GPU compute and stalls active decode requests from emitting their next tokens, causing visible pauses in streaming outputs."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What sequence of events occurs when a dynamic batching server configured with a size limit and time window receives low-traffic user input?",
+    "reference_answer": "Upon receiving the first request, a timer starts; if the maximum batch size is not reached before the time window elapses, the server stops waiting and executes a partial batch containing whatever requests have arrived thus far."
+  },
+  {
+    "expected_doc_ids": [
+      "web_continuous_vs_dynamic_batching_for_ai_infe.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What are the primary computational differences between processing a daily corpus of static documents versus handling live user-facing generative traffic?",
+    "reference_answer": "Processing a daily corpus of static documents is a backend job where latency is not a critical factor, making static batching appropriate. In contrast, live user-facing generative traffic is highly latency-sensitive and requires dynamic or continuous batching mechanisms to maintain acceptable responsiveness."
+  },
+  {
+    "expected_doc_ids": [
+      "web_static_dynamic_and_continuous_batching_llm.md",
+      "web_how_continuous_batching_enables_23x_throug.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How do iteration-level scheduling decisions alter GPU resource allocation dynamically throughout the decoding phase of multi-sequence inference?",
+    "reference_answer": "Iteration-level scheduling changes batch composition at every single decoding step by detecting when individual token sequences emit stop tokens or finish, instantly removing them and inserting new incoming requests to occupy the freed GPU memory slots."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "What specific mechanisms do TensorRT-LLM and LMDeploy use for continuous batching, and how do they impact GPU memory fragmentation?",
+    "reference_answer": "Insufficient context in provided sources."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "How does speculative decoding interact with continuous batching to improve token generation rates on AMD hardware accelerators?",
+    "reference_answer": "Insufficient context in provided sources."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "What is the exact formula used by vLLM to calculate optimal block size in PagedAttention memory allocation?",
+    "reference_answer": "Insufficient context in provided sources."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "How do multi-node tensor parallel communication primitives affect the latency overhead of chunked prefill across a cluster?",
+    "reference_answer": "Insufficient context in provided sources."
+  }
+]

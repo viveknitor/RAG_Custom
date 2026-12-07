@@ -1,0 +1,22 @@
+{
+  "listeners": [
+    {
+      "address": "0.0.0.0",
+      "port": 8080,
+      "https": false
+    }
+  ],
+  "app": {
+    "threads_num": 4,
+    "enable_session": false,
+    "document_root": "../frontend/dist/frontend/browser",
+    "home_page": "index.html",
+    "max_connections": 100000,
+    "idle_connection_timeout": 300,
+    "client_max_body_size": "50M",
+    "upload_path": "../data/uploads",
+    "log": {
+      "log_level": "INFO"
+    }
+  }
+}

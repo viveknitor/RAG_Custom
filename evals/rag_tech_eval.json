@@ -1,0 +1,86 @@
+[
+  {
+    "expected_doc_ids": [
+      "web_architecture.md"
+    ],
+    "metadata": {
+      "category": "factual",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "What core protocol is the Model Context Protocol (MCP) built upon to provide context exchange between clients and servers?",
+    "reference_answer": "MCP is built on JSON-RPC, providing a protocol focused on context exchange between clients and servers."
+  },
+  {
+    "expected_doc_ids": [
+      "web_mcp_architecture_deep_dive_a_complete_ente.md"
+    ],
+    "metadata": {
+      "category": "factual",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "How many dedicated MCP clients does a host application create for every connected server in the MCP architecture?",
+    "reference_answer": "The host application creates one dedicated MCP client for every server it connects to."
+  },
+  {
+    "expected_doc_ids": [
+      "web_transports.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 0.8
+    },
+    "query": "What sequence of requirements and header configurations must a client follow when using HTTP POST to send JSON-RPC messages to the Streamable HTTP MCP endpoint?",
+    "reference_answer": "Every JSON-RPC message sent from the client must be a new HTTP POST request to the MCP endpoint. The client must include an Accept header listing both application/json and text/event-stream as supported content types, and the body must contain either a single JSON-RPC request, notification, or response, or an array batching them."
+  },
+  {
+    "expected_doc_ids": [
+      "web_mcp_architecture_deep_dive_a_complete_ente.md",
+      "web_architecture_overview.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.95
+    },
+    "query": "How does the separation of server layers in an enterprise-grade MCP architecture interact with the data layer exchange protocol and transport constraints?",
+    "reference_answer": "An enterprise-grade MCP implementation separates concerns into four layers (Interface layer using stdio/Streamable HTTP for JSON-RPC transport, Application layer for routing/schema validation, Domain layer for business logic, and Infrastructure layer for system integrations), mirroring standard design patterns while executing data layer JSON-RPC 2.0 message exchanges over chosen transports."
+  },
+  {
+    "expected_doc_ids": [
+      "web_transports.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What specific security warnings and protections must be implemented when utilizing the Streamable HTTP transport for local versus remote server instances?",
+    "reference_answer": "Servers must validate the Origin header on all incoming connections to prevent DNS rebinding attacks, should bind only to localhost (127.0.0.1) rather than all network interfaces (0.0.0.0) when running locally, and should implement proper authentication for all connections."
+  },
+  {
+    "expected_doc_ids": [
+      "web_mcpagentbench_a_real_world_task_benchmark.md",
+      "web_mcpagentbench_a_real_world_task_benchmark.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.9
+    },
+    "query": "How do MCPAgentBench and its local deployment strategy address stability, reproducibility, and evaluation metrics for agent tool invocation compared to legacy remote MCP benchmarks?",
+    "reference_answer": "MCPAgentBench addresses stability and dependency issues of remote servers by collecting over 20,000 tools and locally reconstructing them into 141 local MCP servers. It pairs this with a structured task suite grouped by invocation complexity and metrics like Task Finish Score (TFS), Task Efficiency Finish Score (TEFS), Time Efficiency, and Token Efficiency for quantitative analysis."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "What is the official recommended gRPC configuration parameter for setting up multi-region clusters in the Model Context Protocol v2026-07-28?",
+    "reference_answer": "Insufficient context in provided sources."
+  }
+]

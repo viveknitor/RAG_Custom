@@ -1,0 +1,104 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Runtime data, SQLite databases, vector indexes & uploads
+/data/
+/backend/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.hnsw
+
+# C++ / CMake / Ninja build directories & artifacts
+build/
+build-*/
+cmake-build-*/
+out/
+.cmake/
+vcpkg_installed/
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+CMakeUserPresets.json
+CTestTestfile.cmake
+Testing/
+cmake_install.cmake
+compile_commands.json
+build.ninja
+rules.ninja
+.ninja_deps
+.ninja_log
+
+# Compiled binaries, objects, libraries & debug symbols
+*.o
+*.obj
+*.lo
+*.slo
+*.a
+*.lib
+*.la
+*.lai
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+*.pdb
+*.ilk
+*.exp
+*.idb
+*.pch
+*.gch
+*.ipch
+
+# Node / Angular frontend (additional safeguard alongside frontend/.gitignore)
+node_modules/
+.angular/
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python / Jupyter notebooks
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Logs & temporary files
+*.log
+*.tmp
+tmp/
+~$*
+
+# Visual Studio Code & IDEs
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/mcp.json
+.history/
+.vs/
+.idea/
+*.suo
+*.user
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,85 @@
+[
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md"
+    ],
+    "metadata": {
+      "category": "factual",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "What does a pre-existing condition exclusion period limit?",
+    "reference_answer": "It limits the number of benefits that an insurer has to provide for specific medical conditions."
+  },
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md"
+    ],
+    "metadata": {
+      "category": "factual",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "What types of plans typically do not cover pre-existing conditions according to the text?",
+    "reference_answer": "Short-term health plans typically do not cover pre-existing conditions, and older plans may still have pre-existing exclusion periods."
+  },
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How can an individual minimize or reduce the pre-existing condition exclusion period in a new health plan?",
+    "reference_answer": "Individuals can reduce the exclusion period by proving they had creditable coverage before joining the new plan, usually by providing a certificate of continuous coverage or other forms of proof from their previous insurer."
+  },
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "Under HIPAA guidelines, what are the maximum time limits an insurer can refuse to cover pre-existing medical conditions based on enrollment timing, and how does the Affordable Care Act impact these exclusions overall?",
+    "reference_answer": "Under HIPAA, insurers were allowed to refuse coverage for pre-existing medical conditions for up to the first 12 months after enrollment, or up to 18 months in the case of late enrollment. However, the Affordable Care Act (ACA) passed in 2010 made it illegal for insurance companies to deny coverage, charge more, or limit benefits for pre-existing conditions of any kind, largely blocking these exclusion periods except in older plans like grandfathered health plans purchased before March 23, 2010."
+  },
+  {
+    "expected_doc_ids": [
+      "web_elaws_health_benefits_advisor_for_employer.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 0.9
+    },
+    "query": "What specific exceptions does the Department of Labor elaws glossary note regarding when a pre-existing condition exclusion cannot be applied, particularly concerning newborns or children?",
+    "reference_answer": "A pre-existing condition exclusion cannot be applied to pregnancy or to genetic information in the absence of a diagnosis. Furthermore, it cannot be applied to a newborn or a child who is adopted or placed for adoption if the child obtains health coverage within 30 days of birth, adoption, or placement and does not later experience a significant break in coverage. Additionally, if coverage is provided through an HMO with an affiliation period, the plan cannot apply a pre-existing condition exclusion."
+  },
+  {
+    "expected_doc_ids": [
+      "web_understanding_pre_existing_condition_exclu.md",
+      "web_breaking_down_common_commercial_general_li.md"
+    ],
+    "metadata": {
+      "category": "multi_hop",
+      "complexity": "advanced",
+      "groundedness": 1.0
+    },
+    "query": "How do CGL policy coverages A and B interact with pre-existing condition regulations and grandfathered health plans under the ACA?",
+    "reference_answer": "The provided sources discuss CGL policy coverages A and B as containing common exclusions related to commercial general liability (injuring third parties, property damage, personal/advertising injuries), while pre-existing condition exclusion periods and grandfathered health plans are specific to health insurance policies governed by HIPAA and the ACA. The texts do not link CGL policies to health insurance pre-existing condition rules."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "basic",
+      "groundedness": 1.0
+    },
+    "query": "What is the exact formula used by California insurers to calculate actual cash value versus replacement cost in commercial auto claims?",
+    "reference_answer": "Insufficient context in provided sources."
+  }
+]

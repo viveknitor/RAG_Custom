@@ -1,0 +1,96 @@
+[
+  {
+    "expected_doc_ids": [
+      "AI AGENTS.pdf"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How do extensions and functions differ in their execution environments and control parameters within AI agent toolsets?",
+    "reference_answer": "Extensions run on the agent-side, enabling built-in capabilities like reasoning, session management, and tool usage with dynamic selection at runtime. In contrast, functions execute on the client-side, giving developers direct control over execution, security, and data flow while outputting function names and arguments without directly executing API calls."
+  },
+  {
+    "expected_doc_ids": [
+      "AI AGENTS.pdf"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What specific criteria should be evaluated when selecting a language model for the planning module of an AI agent?",
+    "reference_answer": "When selecting a model for the planning module, one should choose a model aligned with the intended application, trained on relevant datasets, and capable of instruction-based reasoning (such as ReAct, Chain-of-Thought, or Tree-of-Thoughts). The model can range from small to large, can be general-purpose, multimodal, or fine-tuned, and may be refined through curated examples showcasing the agent's tools and reasoning strategies."
+  },
+  {
+    "expected_doc_ids": [
+      "AI AGENTS.pdf"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What are the primary structural differences and operational characteristics between Chain of Thought (CoT) and Tree of Thought (ToT) reasoning architectures?",
+    "reference_answer": "Chain of Thought (CoT) breaks down complex problems into sequential steps for better solutions and includes sub-methodologies like Self-Consistency, Active-Prompting, and Multimodal CoT. Tree of Thought (ToT) extends CoT by systematically exploring multiple reasoning paths via branching structures, making it effective for tasks requiring strategic foresight and planning, though it involves higher computational demands and increased implementation complexity."
+  },
+  {
+    "expected_doc_ids": [
+      "AI AGENTS.pdf"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "How do data stores operate to provide external information to LLMs, and what are their primary use cases in agent architectures?",
+    "reference_answer": "Data stores act as mechanisms that provide LLMs with access to external, up-to-date information without retraining by converting documents into vector embeddings stored in a vector database accessible during runtime. Their primary use cases include enhancing Retrieval-Augmented Generation (RAG) applications and supporting both structured and unstructured data sources."
+  },
+  {
+    "expected_doc_ids": [
+      "AI AGENTS.pdf"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "In what ways do fine-tuning capabilities contribute to the specialization and alignment of generative AI agents?",
+    "reference_answer": "Fine-tuning allows agents to achieve domain specialization for industries like finance, healthcare, or legal analytics, optimize tasks for complex reasoning, personalize behavior based on user interactions, and mitigate ethical concerns and biases by utilizing carefully curated datasets."
+  },
+  {
+    "expected_doc_ids": [
+      "AI AGENTS.pdf"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What are the key benefits of incorporating transfer learning into AI agent architectures regarding resource management and capability expansion?",
+    "reference_answer": "Transfer learning provides cross-domain adaptability (adapting agents from one sector like customer service to technical support with minimal retraining), efficient learning by reducing computational costs through pre-trained models, multi-tasking enhancement, and improved generalization for handling novel problems outside the initial training scope."
+  },
+  {
+    "expected_doc_ids": [
+      "AI AGENTS.pdf"
+    ],
+    "metadata": {
+      "category": "procedural",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "Why do explainability and transparency present significant challenges in the deployment of AI agents?",
+    "reference_answer": "Explainability challenges stem from deep learning models acting as opaque 'black boxes', a lack of standardized metrics across industries, and a trade-off where simpler interpretable models underperform compared to complex neural networks. Additionally, continuous learning, emergent behaviors in multi-agent systems, and existing explainability techniques offering mostly post-hoc interpretations (like SHAP and LIME) compound these issues, making regulatory compliance with standards like GDPR difficult."
+  },
+  {
+    "expected_doc_ids": [],
+    "metadata": {
+      "category": "unanswerable",
+      "complexity": "intermediate",
+      "groundedness": 1.0
+    },
+    "query": "What specific quantum computing algorithms are recommended in the whitepaper to optimize multi-agent prompt maintenance?",
+    "reference_answer": "Insufficient context in provided sources."
+  }
+]
