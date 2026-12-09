@@ -29,6 +29,9 @@ struct EnvConfig {
     size_t context_char_budget = 24000;
     int max_output_tokens = 4096;
     bool enable_multi_query = true;
+    bool enable_kb_aware_rewrite = true;
+    bool enable_retry_on_miss = true;
+    bool enable_clarification_suggestions = true;
 
     static EnvConfig load(const std::string& env_path = "../.env");
 };

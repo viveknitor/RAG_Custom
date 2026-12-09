@@ -219,7 +219,7 @@ void EvalRunner::run_dataset(const std::string& dataset_name,
                                     run->results.push_back(std::move(rec));
                                     (*step_fn)(idx + 1);
                                 });
-                            });
+                            }, "", services::QueryOptions{false, false});
     };
 
     (*step_fn)(0);

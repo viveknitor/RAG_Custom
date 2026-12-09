@@ -94,6 +94,9 @@ EnvConfig EnvConfig::load(const std::string& env_path) {
     cfg.context_char_budget = static_cast<size_t>(get_int_val("RAG_CONTEXT_CHAR_BUDGET", static_cast<int>(cfg.context_char_budget), 2000, 100000));
     cfg.max_output_tokens = get_int_val("RAG_MAX_OUTPUT_TOKENS", cfg.max_output_tokens, 256, 8192);
     cfg.enable_multi_query = get_bool_val("RAG_MULTI_QUERY", cfg.enable_multi_query);
+    cfg.enable_kb_aware_rewrite = get_bool_val("RAG_KB_AWARE_REWRITE", cfg.enable_kb_aware_rewrite);
+    cfg.enable_retry_on_miss = get_bool_val("RAG_RETRY_ON_MISS", cfg.enable_retry_on_miss);
+    cfg.enable_clarification_suggestions = get_bool_val("RAG_SUGGEST_REWRITES", cfg.enable_clarification_suggestions);
 
     return cfg;
 }

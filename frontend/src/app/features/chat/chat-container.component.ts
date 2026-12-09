@@ -9,6 +9,9 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  rawQuery?: string;
+  clarificationHint?: string;
+  suggestedQueries?: string[];
   sources?: RetrievedSource[];
   metrics?: QueryMetrics;
   steps?: GraphStepView[];
@@ -86,6 +89,15 @@ interface ChatMessage {
                   </div>
 
                   @if (msg.role === 'assistant') {
+                    @if (shouldShowRewrite(msg)) {
+                      <div class="rewrite-note">
+                        <span class="rewrite-label">Searched as</span>
+                        <span class="mono">{{ msg.metrics?.standalone_query }}</span>
+                        @if (msg.metrics?.retry_attempted) {
+                          <span class="retry-tag mono">retried</span>
+                        }
+                      </div>
+                    }
                     @if (!msg.text && !msg.error && streaming()) {
                       <div class="streaming-status mono">
                         <span class="pulse-dot"></span>
@@ -93,6 +105,23 @@ interface ChatMessage {
                       </div>
                     } @else {
                       <div class="message-body md-body" [innerHTML]="formatMarkdown(msg.text)"></div>
+                    }
+                    @if (msg.suggestedQueries && msg.suggestedQueries.length > 0) {
+                      <div class="suggestions-box" (click)="$event.stopPropagation()">
+                        <div class="suggestions-title">Try a clearer or KB-focused question</div>
+                        <div class="suggestion-chips">
+                          @for (sq of msg.suggestedQueries; track $index) {
+                            <button
+                              type="button"
+                              class="suggestion-btn"
+                              [disabled]="streaming()"
+                              (click)="usePrompt(sq)"
+                            >
+                              {{ sq }}
+                            </button>
+                          }
+                        </div>
+                      </div>
                     }
                   } @else {
                     <div class="message-body user-body">{{ msg.text }}</div>
@@ -307,6 +336,64 @@ interface ChatMessage {
     .user-body {
       white-space: pre-wrap;
     }
+    .rewrite-note {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 5px 8px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .rewrite-label {
+      font-weight: 500;
+    }
+    .retry-tag {
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid #FDE68A;
+      font-size: 11px;
+    }
+    .suggestions-box {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--rule);
+    }
+    .suggestions-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .suggestion-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .suggestion-btn {
+      text-align: left;
+      padding: 6px 10px;
+      border: 1px solid #BFDBFE;
+      background: var(--cobalt-soft);
+      color: var(--cobalt);
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .suggestion-btn:hover:not(:disabled) {
+      background: #DBEAFE;
+    }
+    .suggestion-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .error-banner {
       margin-top: 8px;
       padding: 8px 10px;
@@ -408,6 +495,12 @@ export class ChatContainerComponent implements OnInit {
     return renderMarkdown(text);
   }
 
+  shouldShowRewrite(msg: ChatMessage): boolean {
+    const rewritten = (msg.metrics?.standalone_query ?? '').trim();
+    const raw = (msg.rawQuery ?? '').trim();
+    return Boolean(rewritten) && rewritten.toLowerCase() !== raw.toLowerCase();
+  }
+
   startNewThread(): void {
     if (this.streaming()) return;
     this.messages.set([]);
@@ -459,6 +552,7 @@ export class ChatContainerComponent implements OnInit {
       id: assistantId,
       role: 'assistant',
       text: '',
+      rawQuery: query,
       sources: [],
       steps: [],
     };
@@ -482,6 +576,15 @@ export class ChatContainerComponent implements OnInit {
           this.activeSources.set(sources);
           this.messages.update((list) =>
             list.map((m) => (m.id === assistantId ? { ...m, sources } : m))
+          );
+        },
+        onSuggestions: (hint, suggestions) => {
+          this.messages.update((list) =>
+            list.map((m) =>
+              m.id === assistantId
+                ? { ...m, clarificationHint: hint, suggestedQueries: suggestions }
+                : m
+            )
           );
         },
         onToken: (token) => {

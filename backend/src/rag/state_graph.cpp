@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cmath>
 #include <iomanip>
+#include <optional>
 #include <sstream>
 #include <tuple>
 #include <unordered_map>
@@ -55,26 +56,29 @@ std::string truncate_utf8_bytes(const std::string& input, size_t max_bytes) {
     return input.substr(0, end);
 }
 
-bool is_simple_standalone_query(const std::string& query) {
+bool is_clear_exact_query(const std::string& query) {
     if (query.find(',') != std::string::npos || query.find('?') != std::string::npos) {
         return false;
     }
 
-    static const std::unordered_set<std::string> kCompoundMarkers = {
-        "and", "vs", "how", "build", "implement", "explain"
+    static const std::unordered_set<std::string> kVagueOrCompoundMarkers = {
+        "about", "and", "build", "details", "explain", "help", "how",
+        "implement", "info", "it", "overview", "stuff", "summarize",
+        "summary", "that", "these", "they", "them", "things", "this",
+        "those", "vs", "what", "when", "where", "which", "who", "why"
     };
 
-    int word_count = 0;
+    std::vector<std::string> words;
     std::istringstream iss(query);
     std::string word;
     while (iss >> word) {
-        ++word_count;
+        words.push_back(std::move(word));
     }
-    if (word_count >= 5) return false;
+    if (words.empty() || words.size() >= 5) return false;
 
     std::string tok;
     auto check_tok = [&]() -> bool {
-        if (!tok.empty() && kCompoundMarkers.count(tok) > 0) return true;
+        if (!tok.empty() && kVagueOrCompoundMarkers.count(tok) > 0) return true;
         tok.clear();
         return false;
     };
@@ -87,7 +91,63 @@ bool is_simple_standalone_query(const std::string& query) {
     }
     if (check_tok()) return false;
 
+    if (words.size() == 1) {
+        const std::string& w = words[0];
+        bool has_upper = false;
+        bool has_symbol_or_digit = false;
+        for (unsigned char c : w) {
+            if (std::isupper(c)) has_upper = true;
+            if (std::isdigit(c) || c == '_' || c == ':' || c == '-' || c == '.') {
+                has_symbol_or_digit = true;
+            }
+        }
+        return has_upper || has_symbol_or_digit;
+    }
+
     return true;
+}
+
+std::optional<std::pair<std::string, std::vector<std::string>>> parse_query_rewrite_json(
+    const std::string& raw_text,
+    const std::string& fallback_query,
+    bool allow_multi) {
+    try {
+        const auto j = json::parse(strip_markdown_json_fence(raw_text));
+        if (!j.is_object()) return std::nullopt;
+
+        std::string standalone;
+        if (j.contains("standalone_query") && j["standalone_query"].is_string()) {
+            standalone = trim_copy(j["standalone_query"].get<std::string>());
+        }
+
+        std::vector<std::string> sub_queries;
+        std::unordered_set<std::string> seen;
+        if (j.contains("sub_queries") && j["sub_queries"].is_array()) {
+            for (const auto& item : j["sub_queries"]) {
+                if (!item.is_string()) continue;
+                std::string sq = trim_copy(item.get<std::string>());
+                if (sq.empty()) continue;
+                const std::string low = to_lower_copy(sq);
+                if (seen.insert(low).second) {
+                    sub_queries.push_back(std::move(sq));
+                    if (sub_queries.size() >= 3) break;
+                }
+            }
+        }
+
+        if (standalone.empty() && sub_queries.empty()) return std::nullopt;
+
+        const std::string effective_standalone = !standalone.empty() ? standalone : fallback_query;
+        std::vector<std::string> final_queries;
+        if (!allow_multi || sub_queries.empty()) {
+            final_queries.push_back(effective_standalone);
+        } else {
+            final_queries = std::move(sub_queries);
+        }
+        return std::make_pair(effective_standalone, std::move(final_queries));
+    } catch (...) {
+        return std::nullopt;
+    }
 }
 
 float lexical_overlap_score(const std::string& query, const std::string& content) {
@@ -439,8 +499,87 @@ std::vector<ChatTurn> StateGraph::load_history(const std::string& thread_id) con
     return history;
 }
 
+StateGraph::KbContext StateGraph::load_kb_context(const std::string& kb_id) const {
+    KbContext ctx;
+    if (!store_) {
+        ctx.has_indexed_chunks = (index_ && index_->active_count() > 0);
+        return ctx;
+    }
+
+    std::ostringstream blk;
+    if (!kb_id.empty()) {
+        const auto kb_chunks = store_->get_chunk_ids_for_kb(kb_id);
+        ctx.has_indexed_chunks = !kb_chunks.empty();
+        if (auto kb = store_->get_knowledge_base(kb_id)) {
+            ctx.kb_name = kb->name;
+            ctx.topic_focus = kb->topic_focus;
+            ctx.description = kb->description;
+            if (!kb->overview_md.empty()) {
+                ctx.overview_excerpt = truncate_utf8_bytes(kb->overview_md, 800);
+            }
+        }
+        auto docs = store_->list_documents(kb_id);
+        for (const auto& d : docs) {
+            if (!d.filename.empty()) ctx.doc_filenames.push_back(d.filename);
+            if (ctx.doc_filenames.size() >= 12) break;
+        }
+
+        if (!ctx.kb_name.empty()) blk << "Active Knowledge Base: " << ctx.kb_name << "\n";
+        if (!ctx.topic_focus.empty()) blk << "Topic Focus: " << ctx.topic_focus << "\n";
+        if (!ctx.description.empty()) blk << "Description: " << truncate_utf8_bytes(ctx.description, 240) << "\n";
+        if (!ctx.doc_filenames.empty()) {
+            blk << "Indexed Documents: ";
+            for (size_t i = 0; i < ctx.doc_filenames.size(); ++i) {
+                if (i > 0) blk << ", ";
+                blk << ctx.doc_filenames[i];
+            }
+            blk << "\n";
+        }
+        if (!ctx.overview_excerpt.empty()) {
+            blk << "Knowledge Base Overview:\n" << ctx.overview_excerpt << "\n";
+        }
+    } else {
+        ctx.has_indexed_chunks = (index_ && index_->active_count() > 0) && (store_->count_chunks() > 0);
+        auto kbs = store_->list_knowledge_bases();
+        std::vector<std::string> kb_summaries;
+        for (const auto& kb : kbs) {
+            if (kb.doc_count <= 0) continue;
+            std::string entry = kb.name;
+            if (!kb.topic_focus.empty()) entry += " (" + kb.topic_focus + ")";
+            kb_summaries.push_back(std::move(entry));
+            if (kb_summaries.size() >= 8) break;
+        }
+        auto docs = store_->list_documents("");
+        for (const auto& d : docs) {
+            if (!d.filename.empty()) ctx.doc_filenames.push_back(d.filename);
+            if (ctx.doc_filenames.size() >= 12) break;
+        }
+
+        if (!kb_summaries.empty()) {
+            blk << "Workspace Knowledge Bases: ";
+            for (size_t i = 0; i < kb_summaries.size(); ++i) {
+                if (i > 0) blk << "; ";
+                blk << kb_summaries[i];
+            }
+            blk << "\n";
+        }
+        if (!ctx.doc_filenames.empty()) {
+            blk << "Indexed Documents: ";
+            for (size_t i = 0; i < ctx.doc_filenames.size(); ++i) {
+                if (i > 0) blk << ", ";
+                blk << ctx.doc_filenames[i];
+            }
+            blk << "\n";
+        }
+    }
+
+    ctx.prompt_block = blk.str();
+    return ctx;
+}
+
 void StateGraph::prepare_search_queries(const std::string& query,
                                         const std::vector<ChatTurn>& history,
+                                        const KbContext& kb_ctx,
                                         const std::shared_ptr<IGenerator>& generator,
                                         std::function<void(PreparedQueries)> on_ready) {
     PreparedQueries fallback{query, {query}, false};
@@ -449,7 +588,8 @@ void StateGraph::prepare_search_queries(const std::string& query,
         return;
     }
 
-    if (history.empty() && (!pipeline_cfg_.enable_multi_query || is_simple_standalone_query(query))) {
+    const bool rewrite_enabled = pipeline_cfg_.enable_multi_query || pipeline_cfg_.enable_kb_aware_rewrite;
+    if (history.empty() && (!rewrite_enabled || is_clear_exact_query(query))) {
         on_ready(std::move(fallback));
         return;
     }
@@ -464,10 +604,16 @@ void StateGraph::prepare_search_queries(const std::string& query,
         "Return ONLY valid JSON with this exact schema: "
         "{\"standalone_query\": \"...\", \"sub_queries\": [\"...\", \"...\"]}. "
         "Rules:\n"
-        "- standalone_query: rewrite the user's latest query into a self-contained query preserving key technical terms from conversation history.\n"
-        "- sub_queries: generate 1 to 3 distinct, keyword-rich search queries (no filler stopwords) decomposing compound or multi-part questions "
-        "(e.g., definition/core concepts, architecture/components, and usage/implementation steps).";
-    req.user_prompt = "User query: " + query;
+        "- standalone_query: rewrite unclear, typo-ridden, or follow-up user queries into a clear, self-contained query preserving technical symbols and conversation history. "
+        "When the query is vague or short (e.g. 'overview', 'errors', 'architecture'), anchor it using the Knowledge Base context below only if relevant; do not force unrelated KB topics onto clearly out-of-domain queries.\n"
+        "- sub_queries: generate 1 to 3 distinct, keyword-rich search queries (fixing typos, expanding shorthand, removing filler stopwords).";
+
+    std::ostringstream up;
+    if (pipeline_cfg_.enable_kb_aware_rewrite && !kb_ctx.prompt_block.empty()) {
+        up << kb_ctx.prompt_block << "\n";
+    }
+    up << "User query: " << query;
+    req.user_prompt = up.str();
 
     const bool allow_multi = pipeline_cfg_.enable_multi_query;
     generator->generate(req, [query, allow_multi, on_ready = std::move(on_ready)](GenerateResponse resp) {
@@ -476,49 +622,12 @@ void StateGraph::prepare_search_queries(const std::string& query,
             on_ready(std::move(out));
             return;
         }
-        try {
-            const auto j = json::parse(strip_markdown_json_fence(resp.text));
-            if (!j.is_object()) {
-                on_ready(std::move(out));
-                return;
-            }
-
-            std::string standalone;
-            if (j.contains("standalone_query") && j["standalone_query"].is_string()) {
-                standalone = trim_copy(j["standalone_query"].get<std::string>());
-            }
-
-            std::vector<std::string> sub_queries;
-            std::unordered_set<std::string> seen;
-            if (j.contains("sub_queries") && j["sub_queries"].is_array()) {
-                for (const auto& item : j["sub_queries"]) {
-                    if (!item.is_string()) continue;
-                    std::string sq = trim_copy(item.get<std::string>());
-                    if (sq.empty()) continue;
-                    const std::string low = to_lower_copy(sq);
-                    if (seen.insert(low).second) {
-                        sub_queries.push_back(std::move(sq));
-                        if (sub_queries.size() >= 3) break;
-                    }
-                }
-            }
-
-            if (standalone.empty() && sub_queries.empty()) {
-                on_ready(std::move(out));
-                return;
-            }
-
-            out.standalone_query = !standalone.empty() ? standalone : query;
-            if (!allow_multi || sub_queries.empty()) {
-                out.search_queries = {out.standalone_query};
-            } else {
-                out.search_queries = std::move(sub_queries);
-            }
+        if (auto parsed = parse_query_rewrite_json(resp.text, query, allow_multi)) {
+            out.standalone_query = std::move(parsed->first);
+            out.search_queries = std::move(parsed->second);
             out.used_llm = true;
-            on_ready(std::move(out));
-        } catch (...) {
-            on_ready(std::move(out));
         }
+        on_ready(std::move(out));
     });
 }
 
@@ -873,24 +982,76 @@ void StateGraph::expand_and_pack_sources(GraphState& state) const {
     }
 }
 
+void StateGraph::execute_retrieval_pass_async(
+    const std::shared_ptr<GraphState>& state,
+    const PreparedQueries& pq,
+    const std::shared_ptr<IEmbedder>& embedder,
+    const std::shared_ptr<IReranker>& reranker,
+    std::function<void(const std::string&, const std::string&)> on_step,
+    std::function<void(bool embed_ok, const std::string& embed_err)> on_ready) {
+    state->standalone_query = pq.standalone_query;
+    state->search_queries = pq.search_queries;
+    state->sources.clear();
+    state->top_score = 0.0;
+    state->mean_score = 0.0;
+
+    if (on_step) {
+        on_step("retrieve", "Embedding query and searching HNSW + FTS5 index");
+    }
+    const auto embed_start = std::chrono::steady_clock::now();
+
+    embed_queries_with_cache(
+        embedder,
+        pq.search_queries,
+        [this, state, reranker, pq, embed_start,
+         on_step = std::move(on_step), on_ready = std::move(on_ready)](
+            bool ok, std::vector<std::vector<float>> qvecs, std::string err) mutable {
+            const auto embed_end = std::chrono::steady_clock::now();
+            state->embed_latency_ms += std::chrono::duration<double, std::milli>(embed_end - embed_start).count();
+
+            if (!ok) {
+                state->error = err;
+                state->grade_decision = "fallback";
+                on_ready(false, err);
+                return;
+            }
+
+            populate_retrieval(*state, qvecs, pq.search_queries, pq.standalone_query, !reranker);
+
+            apply_rerank_async(
+                state,
+                pq.standalone_query,
+                reranker,
+                on_step,
+                [this, state, on_ready = std::move(on_ready)]() mutable {
+                    expand_and_pack_sources(*state);
+                    on_ready(true, "");
+                });
+        });
+}
+
 void StateGraph::prepare_context_async(
     const std::shared_ptr<GraphState>& state,
     const std::shared_ptr<std::vector<ChatTurn>>& history,
+    const KbContext& kb_ctx,
     const std::shared_ptr<IEmbedder>& embedder,
     const std::shared_ptr<IGenerator>& generator,
     const std::shared_ptr<IReranker>& reranker,
     std::function<void(const std::string&, const std::string&)> on_step,
     std::function<void(bool embed_ok, const std::string& embed_err)> on_ready) {
-    if (on_step && (!history->empty() || (pipeline_cfg_.enable_multi_query && !is_simple_standalone_query(state->query)))) {
+    const bool rewrite_enabled = pipeline_cfg_.enable_multi_query || pipeline_cfg_.enable_kb_aware_rewrite;
+    const bool will_prepare = !history->empty() || (rewrite_enabled && !is_clear_exact_query(state->query));
+    if (on_step && will_prepare) {
         on_step("prepare_queries",
                 !history->empty()
                     ? "Contextualizing and decomposing query using conversation history"
-                    : "Decomposing compound query into focused search sub-queries");
+                    : "Clarifying and decomposing query with Knowledge Base context");
     }
 
     prepare_search_queries(
         state->query,
         *history,
+        kb_ctx,
         generator,
         [this, state, embedder, reranker, on_step = std::move(on_step), on_ready = std::move(on_ready)](
             PreparedQueries pq) mutable {
@@ -902,40 +1063,260 @@ void StateGraph::prepare_context_async(
                                 " search query(s): " + pq.standalone_query);
                 }
             }
+            execute_retrieval_pass_async(state, pq, embedder, reranker, std::move(on_step), std::move(on_ready));
+        });
+}
 
-            if (on_step) {
-                on_step("retrieve", "Embedding query and searching HNSW + FTS5 index");
+void StateGraph::rewrite_on_miss_async(
+    const std::shared_ptr<GraphState>& state,
+    const KbContext& kb_ctx,
+    const std::shared_ptr<IEmbedder>& embedder,
+    const std::shared_ptr<IGenerator>& generator,
+    const std::shared_ptr<IReranker>& reranker,
+    std::function<void(const std::string&, const std::string&)> on_step,
+    std::function<void(bool retried, bool embed_ok, const std::string& embed_err)> on_ready) {
+    state->retry_attempted = true;
+    if (!generator) {
+        on_ready(false, true, "");
+        return;
+    }
+
+    if (on_step) {
+        on_step("rewrite_on_miss", "Initial search had low relevance; broadening query with Knowledge Base context");
+    }
+
+    GenerateRequest req;
+    req.json_mode = true;
+    req.temperature = 0.2;
+    req.max_output_tokens = 256;
+    req.system_prompt =
+        "The initial RAG search failed to find sufficiently relevant documents. "
+        "Rewrite and broaden the user query using synonyms, typo fixes, plain concepts, and terminology from the Knowledge Base context so retrieval can find relevant passages. "
+        "Do NOT force unrelated KB topics onto clearly out-of-domain queries. "
+        "Return ONLY valid JSON: {\"standalone_query\": \"...\", \"sub_queries\": [\"...\", \"...\"]}.";
+
+    std::ostringstream up;
+    if (!kb_ctx.prompt_block.empty()) {
+        up << kb_ctx.prompt_block << "\n";
+    }
+    up << "Original user query: " << state->query << "\n"
+       << "Already tried search queries (do not repeat unchanged): ";
+    for (size_t i = 0; i < state->search_queries.size(); ++i) {
+        if (i > 0) up << " | ";
+        up << state->search_queries[i];
+    }
+    req.user_prompt = up.str();
+
+    std::unordered_set<std::string> prior;
+    prior.insert(to_lower_copy(trim_copy(state->query)));
+    for (const auto& q : state->search_queries) {
+        prior.insert(to_lower_copy(trim_copy(q)));
+    }
+
+    generator->generate(
+        req,
+        [this, state, embedder, reranker, prior = std::move(prior),
+         on_step = std::move(on_step), on_ready = std::move(on_ready)](GenerateResponse resp) mutable {
+            if (!resp.ok || resp.text.empty()) {
+                on_ready(false, true, "");
+                return;
             }
-            const auto embed_start = std::chrono::steady_clock::now();
+            auto parsed = parse_query_rewrite_json(resp.text, state->query, pipeline_cfg_.enable_multi_query);
+            if (!parsed) {
+                on_ready(false, true, "");
+                return;
+            }
 
-            embed_queries_with_cache(
+            std::vector<std::string> distinct;
+            for (auto& sq : parsed->second) {
+                const std::string low = to_lower_copy(trim_copy(sq));
+                if (!low.empty() && prior.count(low) == 0) {
+                    distinct.push_back(std::move(sq));
+                }
+            }
+            if (distinct.empty()) {
+                const std::string low_sa = to_lower_copy(trim_copy(parsed->first));
+                if (!low_sa.empty() && prior.count(low_sa) == 0) {
+                    distinct.push_back(parsed->first);
+                }
+            }
+            if (distinct.empty()) {
+                on_ready(false, true, "");
+                return;
+            }
+
+            PreparedQueries retry_pq{parsed->first, std::move(distinct), true};
+            state->steps_executed.push_back("rewrite_on_miss");
+            if (store_) {
+                store_->insert_checkpoint(
+                    state->thread_id, "rewrite_on_miss",
+                    json({{"standalone_query", retry_pq.standalone_query},
+                          {"queries", retry_pq.search_queries}})
+                        .dump());
+            }
+            if (on_step) {
+                on_step("rewrite_on_miss", "Retrying search as: " + retry_pq.standalone_query);
+            }
+
+            execute_retrieval_pass_async(
+                state,
+                retry_pq,
                 embedder,
-                pq.search_queries,
-                [this, state, reranker, pq, embed_start,
-                 on_step = std::move(on_step), on_ready = std::move(on_ready)](
-                    bool ok, std::vector<std::vector<float>> qvecs, std::string err) mutable {
-                    const auto embed_end = std::chrono::steady_clock::now();
-                    state->embed_latency_ms = std::chrono::duration<double, std::milli>(embed_end - embed_start).count();
-
-                    if (!ok) {
-                        state->error = err;
-                        state->grade_decision = "fallback";
-                        on_ready(false, err);
-                        return;
-                    }
-
-                    populate_retrieval(*state, qvecs, pq.search_queries, pq.standalone_query, !reranker);
-
-                    apply_rerank_async(
-                        state,
-                        pq.standalone_query,
-                        reranker,
-                        on_step,
-                        [this, state, on_ready = std::move(on_ready)]() mutable {
-                            expand_and_pack_sources(*state);
-                            on_ready(true, "");
-                        });
+                reranker,
+                std::move(on_step),
+                [on_ready = std::move(on_ready)](bool embed_ok, const std::string& embed_err) {
+                    on_ready(true, embed_ok, embed_err);
                 });
+        });
+}
+
+void StateGraph::generate_fallback_suggestions_async(const std::shared_ptr<GraphState>& state,
+                                                     const KbContext& kb_ctx,
+                                                     const std::shared_ptr<IGenerator>& generator,
+                                                     std::function<void()> on_ready) {
+    if (!generator || !state->allow_suggestions || !pipeline_cfg_.enable_clarification_suggestions ||
+        !kb_ctx.has_indexed_chunks) {
+        on_ready();
+        return;
+    }
+
+    GenerateRequest req;
+    req.json_mode = true;
+    req.temperature = 0.2;
+    req.max_output_tokens = 256;
+    req.system_prompt =
+        "The user's query did not match indexed passages with high enough confidence. "
+        "Explain briefly why it may be ambiguous or out-of-scope, and suggest 2 to 3 concise, clear rewritten questions "
+        "strictly grounded in the Knowledge Base topics and documents provided. "
+        "Return ONLY valid JSON: {\"hint\": \"...\", \"suggestions\": [\"...\", \"...\"]}.";
+
+    std::ostringstream up;
+    if (!kb_ctx.prompt_block.empty()) {
+        up << kb_ctx.prompt_block << "\n";
+    }
+    up << "User query: " << state->query;
+    req.user_prompt = up.str();
+
+    generator->generate(req, [this, state, on_ready = std::move(on_ready)](GenerateResponse resp) {
+        if (resp.ok && !resp.text.empty()) {
+            try {
+                const auto j = json::parse(strip_markdown_json_fence(resp.text));
+                if (j.is_object()) {
+                    if (j.contains("hint") && j["hint"].is_string()) {
+                        state->clarification_hint = trim_copy(j["hint"].get<std::string>());
+                    }
+                    if (j.contains("suggestions") && j["suggestions"].is_array()) {
+                        std::unordered_set<std::string> seen;
+                        for (const auto& item : j["suggestions"]) {
+                            if (!item.is_string()) continue;
+                            std::string s = trim_copy(item.get<std::string>());
+                            if (s.empty()) continue;
+                            const std::string low = to_lower_copy(s);
+                            if (seen.insert(low).second) {
+                                state->suggested_queries.push_back(std::move(s));
+                                if (state->suggested_queries.size() >= 3) break;
+                            }
+                        }
+                    }
+                }
+            } catch (...) {
+            }
+        }
+        if (!state->suggested_queries.empty() || !state->clarification_hint.empty()) {
+            state->steps_executed.push_back("clarify");
+            if (store_) {
+                store_->insert_checkpoint(
+                    state->thread_id, "clarify",
+                    json({{"hint", state->clarification_hint},
+                          {"suggestions", state->suggested_queries}})
+                        .dump());
+            }
+        }
+        on_ready();
+    });
+}
+
+void StateGraph::resolve_grade_with_retry_async(
+    const std::shared_ptr<GraphState>& state,
+    const KbContext& kb_ctx,
+    const std::shared_ptr<IEmbedder>& embedder,
+    const std::shared_ptr<IGenerator>& generator,
+    const std::shared_ptr<IReranker>& reranker,
+    std::function<void(const std::string&, const std::string&)> on_step,
+    std::function<void(bool pass)> on_graded) {
+    auto finalize_fallback = [this, state, kb_ctx, generator, on_step, on_graded]() mutable {
+        state->grade_decision = "fallback";
+        if (state->allow_suggestions && pipeline_cfg_.enable_clarification_suggestions &&
+            kb_ctx.has_indexed_chunks && generator && on_step) {
+            on_step("clarify", "Generating suggested query rewrites from Knowledge Base context");
+        }
+        generate_fallback_suggestions_async(state, kb_ctx, generator, [on_graded = std::move(on_graded)]() {
+            on_graded(false);
+        });
+    };
+
+    state->steps_executed.push_back("grade_context");
+    const bool pass = !state->sources.empty() && state->top_score >= state->min_score_threshold;
+    state->grade_decision = pass ? "generate" : "fallback";
+    if (store_) {
+        store_->insert_checkpoint(state->thread_id, "grade_context",
+                                  json({{"decision", state->grade_decision},
+                                        {"top_score", state->top_score}})
+                                      .dump());
+    }
+    if (on_step) {
+        on_step("grade_context", "Decision: " + state->grade_decision);
+    }
+
+    if (pass) {
+        on_graded(true);
+        return;
+    }
+
+    const bool can_retry = !state->retry_attempted && state->allow_retry_on_miss &&
+                           pipeline_cfg_.enable_retry_on_miss && kb_ctx.has_indexed_chunks && generator != nullptr;
+    if (!can_retry) {
+        finalize_fallback();
+        return;
+    }
+
+    rewrite_on_miss_async(
+        state,
+        kb_ctx,
+        embedder,
+        generator,
+        reranker,
+        on_step,
+        [this, state, on_step, finalize_fallback = std::move(finalize_fallback),
+         on_graded](bool retried, bool embed_ok, const std::string& embed_err) mutable {
+            if (!retried) {
+                finalize_fallback();
+                return;
+            }
+            if (!embed_ok) {
+                state->error = embed_err;
+                finalize_fallback();
+                return;
+            }
+
+            state->steps_executed.push_back("grade_context");
+            const bool pass2 = !state->sources.empty() && state->top_score >= state->min_score_threshold;
+            state->grade_decision = pass2 ? "generate" : "fallback";
+            if (store_) {
+                store_->insert_checkpoint(state->thread_id, "grade_context",
+                                          json({{"decision", state->grade_decision},
+                                                {"top_score", state->top_score},
+                                                {"after_retry", true}})
+                                              .dump());
+            }
+            if (on_step) {
+                on_step("grade_context", "Decision after retry: " + state->grade_decision);
+            }
+            if (pass2) {
+                on_graded(true);
+            } else {
+                finalize_fallback();
+            }
         });
 }
 
@@ -983,15 +1364,17 @@ void StateGraph::run(GraphState initial_state, std::function<void(GraphState)> o
     state->llm_model = generator->model_id();
 
     auto history = std::make_shared<std::vector<ChatTurn>>(load_history(state->thread_id));
+    auto kb_ctx = std::make_shared<KbContext>(load_kb_context(state->kb_id));
 
     prepare_context_async(
         state,
         history,
+        *kb_ctx,
         embedder,
         generator,
         reranker,
         nullptr,
-        [this, state, generator, history, on_complete = std::move(on_complete)](
+        [this, state, kb_ctx, embedder, generator, reranker, history, on_complete = std::move(on_complete)](
             bool embed_ok, const std::string& embed_err) mutable {
             if (!embed_ok) {
                 state->answer = "Unable to embed query: " + embed_err;
@@ -999,42 +1382,52 @@ void StateGraph::run(GraphState initial_state, std::function<void(GraphState)> o
                 return;
             }
 
-            state->steps_executed.push_back("grade_context");
-            const bool pass = !state->sources.empty() && state->top_score >= state->min_score_threshold;
-            state->grade_decision = pass ? "generate" : "fallback";
-            store_->insert_checkpoint(state->thread_id, "grade_context",
-                                      json({{"decision", state->grade_decision}}).dump());
+            resolve_grade_with_retry_async(
+                state,
+                *kb_ctx,
+                embedder,
+                generator,
+                reranker,
+                nullptr,
+                [this, state, generator, history, on_complete = std::move(on_complete)](bool pass) mutable {
+                    if (!pass) {
+                        state->steps_executed.push_back("fallback");
+                        std::ostringstream fb;
+                        fb << "No sufficiently relevant documents were found in the index (top similarity score: "
+                           << std::to_string(state->top_score) << ").";
+                        if (!state->clarification_hint.empty()) {
+                            fb << "\n\n" << state->clarification_hint;
+                        } else {
+                            fb << " Upload relevant documents or lower the threshold.";
+                        }
+                        state->answer = fb.str();
+                        persist_turn(*state);
+                        persist_trace(*state);
+                        on_complete(std::move(*state));
+                        return;
+                    }
 
-            if (!pass) {
-                state->steps_executed.push_back("fallback");
-                state->answer = "No sufficiently relevant documents were found in the index (top similarity score: " +
-                                std::to_string(state->top_score) + "). Upload relevant documents or lower the threshold.";
-                persist_turn(*state);
-                persist_trace(*state);
-                on_complete(std::move(*state));
-                return;
-            }
-
-            state->steps_executed.push_back("generate");
-            GenerateRequest req;
-            req.system_prompt = build_system_prompt();
-            req.history = *history;
-            req.user_prompt = build_user_prompt(state->query, state->sources);
-            req.max_output_tokens = pipeline_cfg_.max_output_tokens;
-            generator->generate(req, [this, state, on_complete = std::move(on_complete)](GenerateResponse resp) mutable {
-                if (!resp.ok) {
-                    state->error = resp.error;
-                    state->answer = "Generation failed: " + resp.error;
-                } else {
-                    state->answer = std::move(resp.text);
-                    state->gen_usage = resp.usage;
-                    persist_turn(*state);
-                }
-                store_->insert_checkpoint(state->thread_id, "generate",
-                                          json({{"total_tokens", state->gen_usage.total_tokens}}).dump());
-                persist_trace(*state);
-                on_complete(std::move(*state));
-            });
+                    state->steps_executed.push_back("generate");
+                    GenerateRequest req;
+                    req.system_prompt = build_system_prompt();
+                    req.history = *history;
+                    req.user_prompt = build_user_prompt(state->query, state->sources);
+                    req.max_output_tokens = pipeline_cfg_.max_output_tokens;
+                    generator->generate(req, [this, state, on_complete = std::move(on_complete)](GenerateResponse resp) mutable {
+                        if (!resp.ok) {
+                            state->error = resp.error;
+                            state->answer = "Generation failed: " + resp.error;
+                        } else {
+                            state->answer = std::move(resp.text);
+                            state->gen_usage = resp.usage;
+                            persist_turn(*state);
+                        }
+                        store_->insert_checkpoint(state->thread_id, "generate",
+                                                  json({{"total_tokens", state->gen_usage.total_tokens}}).dump());
+                        persist_trace(*state);
+                        on_complete(std::move(*state));
+                    });
+                });
         });
 }
 
@@ -1047,6 +1440,7 @@ void StateGraph::run_stream(GraphState initial_state, StreamCallbacks callbacks)
     state->llm_model = generator->model_id();
 
     auto history = std::make_shared<std::vector<ChatTurn>>(load_history(state->thread_id));
+    auto kb_ctx = std::make_shared<KbContext>(load_kb_context(state->kb_id));
     auto on_step = cb->on_step
                        ? [cb](const std::string& step, const std::string& detail) {
                              cb->on_step(step, detail);
@@ -1056,66 +1450,79 @@ void StateGraph::run_stream(GraphState initial_state, StreamCallbacks callbacks)
     prepare_context_async(
         state,
         history,
+        *kb_ctx,
         embedder,
         generator,
         reranker,
         on_step,
-        [this, state, cb, generator, history](bool embed_ok, const std::string& embed_err) {
+        [this, state, cb, kb_ctx, embedder, generator, reranker, history, on_step](
+            bool embed_ok, const std::string& embed_err) {
             if (!embed_ok) {
                 if (cb->on_error) cb->on_error("Embedding failed: " + embed_err);
                 return;
             }
 
-            if (cb->on_sources) cb->on_sources(state->sources);
+            resolve_grade_with_retry_async(
+                state,
+                *kb_ctx,
+                embedder,
+                generator,
+                reranker,
+                on_step,
+                [this, state, cb, generator, history](bool pass) {
+                    if (cb->on_sources) cb->on_sources(state->sources);
 
-            state->steps_executed.push_back("grade_context");
-            const bool pass = !state->sources.empty() && state->top_score >= state->min_score_threshold;
-            state->grade_decision = pass ? "generate" : "fallback";
-            store_->insert_checkpoint(state->thread_id, "grade_context",
-                                      json({{"decision", state->grade_decision}}).dump());
-
-            if (cb->on_step) cb->on_step("grade_context", "Decision: " + state->grade_decision);
-
-            if (!pass) {
-                state->steps_executed.push_back("fallback");
-                if (cb->on_step) cb->on_step("fallback", "Context below similarity threshold");
-                const std::string fallback_msg =
-                    "No sufficiently relevant documents were found in the index (top similarity score: " +
-                    std::to_string(state->top_score) + "). Upload relevant documents or rephrase your question.";
-                state->answer = fallback_msg;
-                if (cb->on_token) cb->on_token(fallback_msg);
-                persist_turn(*state);
-                persist_trace(*state);
-                if (cb->on_done) cb->on_done(*state);
-                return;
-            }
-
-            state->steps_executed.push_back("generate");
-            if (cb->on_step) cb->on_step("generate", "Streaming grounded response from " + generator->model_id());
-
-            GenerateRequest req;
-            req.system_prompt = build_system_prompt();
-            req.history = *history;
-            req.user_prompt = build_user_prompt(state->query, state->sources);
-            req.max_output_tokens = pipeline_cfg_.max_output_tokens;
-            generator->stream_generate(
-                req,
-                [state, cb](const std::string& delta) {
-                    state->answer += delta;
-                    if (cb->on_token) cb->on_token(delta);
-                },
-                [this, state, cb](bool gen_ok, GenerationUsage usage, std::string gen_err) {
-                    if (!gen_ok) {
-                        state->error = gen_err;
-                        if (cb->on_error) cb->on_error(gen_err);
+                    if (!pass) {
+                        state->steps_executed.push_back("fallback");
+                        if (cb->on_step) cb->on_step("fallback", "Context below similarity threshold");
+                        if (cb->on_suggestions &&
+                            (!state->suggested_queries.empty() || !state->clarification_hint.empty())) {
+                            cb->on_suggestions(state->clarification_hint, state->suggested_queries);
+                        }
+                        std::ostringstream fb;
+                        fb << "No sufficiently relevant documents were found in the index (top similarity score: "
+                           << std::to_string(state->top_score) << ").";
+                        if (!state->clarification_hint.empty()) {
+                            fb << "\n\n" << state->clarification_hint;
+                        } else {
+                            fb << " Upload relevant documents or rephrase your question.";
+                        }
+                        const std::string fallback_msg = fb.str();
+                        state->answer = fallback_msg;
+                        if (cb->on_token) cb->on_token(fallback_msg);
+                        persist_turn(*state);
+                        persist_trace(*state);
+                        if (cb->on_done) cb->on_done(*state);
                         return;
                     }
-                    state->gen_usage = usage;
-                    store_->insert_checkpoint(state->thread_id, "generate",
-                                              json({{"total_tokens", state->gen_usage.total_tokens}}).dump());
-                    persist_turn(*state);
-                    persist_trace(*state);
-                    if (cb->on_done) cb->on_done(*state);
+
+                    state->steps_executed.push_back("generate");
+                    if (cb->on_step) cb->on_step("generate", "Streaming grounded response from " + generator->model_id());
+
+                    GenerateRequest req;
+                    req.system_prompt = build_system_prompt();
+                    req.history = *history;
+                    req.user_prompt = build_user_prompt(state->query, state->sources);
+                    req.max_output_tokens = pipeline_cfg_.max_output_tokens;
+                    generator->stream_generate(
+                        req,
+                        [state, cb](const std::string& delta) {
+                            state->answer += delta;
+                            if (cb->on_token) cb->on_token(delta);
+                        },
+                        [this, state, cb](bool gen_ok, GenerationUsage usage, std::string gen_err) {
+                            if (!gen_ok) {
+                                state->error = gen_err;
+                                if (cb->on_error) cb->on_error(gen_err);
+                                return;
+                            }
+                            state->gen_usage = usage;
+                            store_->insert_checkpoint(state->thread_id, "generate",
+                                                      json({{"total_tokens", state->gen_usage.total_tokens}}).dump());
+                            persist_turn(*state);
+                            persist_trace(*state);
+                            if (cb->on_done) cb->on_done(*state);
+                        });
                 });
         });
 }

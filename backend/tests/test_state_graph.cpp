@@ -318,3 +318,233 @@ TEST(StateGraphTest, FallsBackToRawQueryWhenQueryDecompositionFailsOrReturnsInva
         EXPECT_TRUE(done);
     }
 }
+
+namespace {
+
+class QueryIntelMockEmbedder : public rag::IEmbedder {
+public:
+    int dim() const override { return 3; }
+    std::string model_id() const override { return "mock-qintel-embed"; }
+
+    static std::vector<float> vec_for(const std::string& t) {
+        if (t.find("agent memory architecture") != std::string::npos ||
+            t.find("Autonomous agent architecture") != std::string::npos) {
+            return {0.0f, 1.0f, 0.0f};
+        }
+        if (t.find("HNSW") != std::string::npos) {
+            return {1.0f, 0.0f, 0.0f};
+        }
+        return {0.0f, 0.0f, 1.0f};
+    }
+
+    void embed(const std::string& text, rag::EmbedCallback cb) override {
+        cb(true, vec_for(text), "");
+    }
+
+    void batch_embed(const std::vector<std::string>& texts, rag::BatchEmbedCallback cb) override {
+        std::vector<std::vector<float>> out;
+        out.reserve(texts.size());
+        for (const auto& t : texts) out.push_back(vec_for(t));
+        cb(true, std::move(out), "");
+    }
+};
+
+class QueryIntelMockGenerator : public rag::IGenerator {
+public:
+    bool allow_retry_recovery = true;
+    int prep_calls = 0;
+    int retry_calls = 0;
+    int clarify_calls = 0;
+    std::string last_prep_user_prompt;
+
+    std::string model_id() const override { return "mock-qintel-gen"; }
+
+    void generate(const rag::GenerateRequest& req, rag::GenerateCallback cb) override {
+        rag::GenerateResponse resp;
+        resp.ok = true;
+        if (req.json_mode) {
+            if (req.system_prompt.find("initial RAG search failed") != std::string::npos) {
+                ++retry_calls;
+                if (allow_retry_recovery) {
+                    resp.text = R"({"standalone_query": "agent memory architecture", "sub_queries": ["agent memory architecture"]})";
+                } else {
+                    resp.text = R"({"standalone_query": "still unrelated query", "sub_queries": ["still unrelated query"]})";
+                }
+            } else if (req.system_prompt.find("did not match indexed passages") != std::string::npos) {
+                ++clarify_calls;
+                resp.text = R"({
+                    "hint": "Your query does not match the indexed AI Agents Knowledge Base.",
+                    "suggestions": [
+                        "How does the Agent Core orchestrate planning?",
+                        "What does the Memory Module store across turns?"
+                    ]
+                })";
+            } else {
+                ++prep_calls;
+                last_prep_user_prompt = req.user_prompt;
+                if (req.user_prompt.find("User query: overview") != std::string::npos) {
+                    resp.text = R"({"standalone_query": "Autonomous agent architecture overview", "sub_queries": ["Autonomous agent architecture"]})";
+                } else {
+                    resp.text = R"({"standalone_query": "remembering stuff", "sub_queries": ["remembering stuff"]})";
+                }
+            }
+            cb(std::move(resp));
+            return;
+        }
+        resp.text = "Agent memory stores session context [AI AGENTS.pdf#0].";
+        cb(std::move(resp));
+    }
+
+    void stream_generate(const rag::GenerateRequest&, rag::TokenCallback on_token, rag::DoneCallback on_done) override {
+        on_token("Streamed agent memory answer [AI AGENTS.pdf#0].");
+        on_done(true, {}, "");
+    }
+};
+
+} // namespace
+
+TEST(StateGraphTest, KbAwareRewriteResolvesVagueShortQuery) {
+    auto store = std::make_shared<rag::storage::SqliteStore>(":memory:");
+    ASSERT_TRUE(store->init());
+    rag::storage::KnowledgeBaseRecord kb{
+        "kb_agents", "AI Agents KB", "Design patterns", "Autonomous Agent Architecture",
+        "{}", "Covers Agent Core, Planning, Tools, and Memory Module.", 0, 0, "", ""};
+    ASSERT_TRUE(store->create_knowledge_base(kb));
+
+    rag::storage::DocumentRecord doc{"doc_ag", "kb_agents", "AI AGENTS.pdf", "Agent architecture doc", 1, "h_ag", "pdf", "", ""};
+    ASSERT_TRUE(store->insert_document(doc));
+    const uint64_t cid = store->insert_chunk("doc_ag", 0, "Autonomous agent architecture covers Memory Module and Tools.");
+    auto idx = std::make_shared<rag::HnswVectorIndex>(3, 64);
+    idx->insert_point(cid, {0.0f, 1.0f, 0.0f});
+
+    auto embedder = std::make_shared<QueryIntelMockEmbedder>();
+    auto gen = std::make_shared<QueryIntelMockGenerator>();
+    auto reg = std::make_shared<rag::ModelRegistry>(rag::config::EnvConfig{});
+    reg->set_test_models(embedder, gen);
+
+    rag::StateGraph graph(reg, idx, store);
+
+    // 1. Vague 1-word query triggers KB-aware rewrite
+    rag::GraphState st;
+    st.trace_id = "tr_b1";
+    st.thread_id = "th_b1";
+    st.kb_id = "kb_agents";
+    st.query = "overview";
+    st.top_k = 2;
+
+    bool done = false;
+    graph.run(st, [&](rag::GraphState out) {
+        done = true;
+        EXPECT_EQ(out.grade_decision, "generate");
+        EXPECT_EQ(out.standalone_query, "Autonomous agent architecture overview");
+    });
+    ASSERT_TRUE(done);
+    EXPECT_EQ(gen->prep_calls, 1);
+    EXPECT_NE(gen->last_prep_user_prompt.find("AI Agents KB"), std::string::npos);
+    EXPECT_NE(gen->last_prep_user_prompt.find("Autonomous Agent Architecture"), std::string::npos);
+    EXPECT_NE(gen->last_prep_user_prompt.find("AI AGENTS.pdf"), std::string::npos);
+
+    // 2. Crisp technical acronym ("HNSW") still fast-paths without extra LLM prep call
+    rag::GraphState st_exact;
+    st_exact.trace_id = "tr_b2";
+    st_exact.thread_id = "th_b2";
+    st_exact.query = "HNSW";
+    st_exact.top_k = 2;
+    const int prev_prep_calls = gen->prep_calls;
+    bool done2 = false;
+    graph.run(st_exact, [&](rag::GraphState) { done2 = true; });
+    ASSERT_TRUE(done2);
+    EXPECT_EQ(gen->prep_calls, prev_prep_calls);
+}
+
+TEST(StateGraphTest, CorrectiveRagRetriesOnceOnLowScoreAndRecovers) {
+    auto store = std::make_shared<rag::storage::SqliteStore>(":memory:");
+    ASSERT_TRUE(store->init());
+    rag::storage::DocumentRecord doc{"doc_ag", "kb_default", "AI AGENTS.pdf", "Agent memory doc", 1, "h_ag2", "pdf", "", ""};
+    ASSERT_TRUE(store->insert_document(doc));
+    const uint64_t cid = store->insert_chunk("doc_ag", 0, "Agent memory architecture handles session state.");
+    auto idx = std::make_shared<rag::HnswVectorIndex>(3, 64);
+    idx->insert_point(cid, {0.0f, 1.0f, 0.0f});
+
+    auto embedder = std::make_shared<QueryIntelMockEmbedder>();
+    auto gen = std::make_shared<QueryIntelMockGenerator>();
+    auto reg = std::make_shared<rag::ModelRegistry>(rag::config::EnvConfig{});
+    reg->set_test_models(embedder, gen);
+
+    rag::StateGraph graph(reg, idx, store);
+    rag::GraphState st;
+    st.trace_id = "tr_a1";
+    st.thread_id = "th_a1";
+    st.query = "how does remembering stuff work?";
+    st.top_k = 2;
+
+    bool done = false;
+    graph.run(st, [&](rag::GraphState out) {
+        done = true;
+        EXPECT_EQ(out.grade_decision, "generate");
+        EXPECT_TRUE(out.retry_attempted);
+        EXPECT_EQ(out.standalone_query, "agent memory architecture");
+        EXPECT_NE(std::find(out.steps_executed.begin(), out.steps_executed.end(), "rewrite_on_miss"),
+                  out.steps_executed.end());
+    });
+    ASSERT_TRUE(done);
+    EXPECT_EQ(gen->retry_calls, 1);
+}
+
+TEST(StateGraphTest, FallbackEmitsClarificationSuggestionsInStreamAndSync) {
+    auto store = std::make_shared<rag::storage::SqliteStore>(":memory:");
+    ASSERT_TRUE(store->init());
+    rag::storage::DocumentRecord doc{"doc_ag", "kb_default", "AI AGENTS.pdf", "Agent core doc", 1, "h_ag3", "pdf", "", ""};
+    ASSERT_TRUE(store->insert_document(doc));
+    const uint64_t cid = store->insert_chunk("doc_ag", 0, "Agent Core orchestrates tools and planning.");
+    auto idx = std::make_shared<rag::HnswVectorIndex>(3, 64);
+    idx->insert_point(cid, {1.0f, 0.0f, 0.0f});
+
+    auto embedder = std::make_shared<QueryIntelMockEmbedder>();
+    auto gen = std::make_shared<QueryIntelMockGenerator>();
+    gen->allow_retry_recovery = false;
+    auto reg = std::make_shared<rag::ModelRegistry>(rag::config::EnvConfig{});
+    reg->set_test_models(embedder, gen);
+
+    rag::StateGraph graph(reg, idx, store);
+    rag::GraphState st;
+    st.trace_id = "tr_c1";
+    st.thread_id = "th_c1";
+    st.query = "quantum lasagna recipe?";
+    st.top_k = 2;
+
+    bool done_sync = false;
+    graph.run(st, [&](rag::GraphState out) {
+        done_sync = true;
+        EXPECT_EQ(out.grade_decision, "fallback");
+        EXPECT_TRUE(out.retry_attempted);
+        EXPECT_EQ(out.clarification_hint, "Your query does not match the indexed AI Agents Knowledge Base.");
+        ASSERT_EQ(out.suggested_queries.size(), 2u);
+    });
+    ASSERT_TRUE(done_sync);
+    EXPECT_EQ(gen->retry_calls, 1);
+    EXPECT_EQ(gen->clarify_calls, 1);
+
+    // Stream path emits on_suggestions and clarify step
+    bool stream_done = false;
+    bool saw_clarify = false;
+    std::string got_hint;
+    std::vector<std::string> got_suggestions;
+    rag::StreamCallbacks cbs;
+    cbs.on_step = [&](const std::string& step, const std::string&) {
+        if (step == "clarify") saw_clarify = true;
+    };
+    cbs.on_suggestions = [&](const std::string& hint, const std::vector<std::string>& suggestions) {
+        got_hint = hint;
+        got_suggestions = suggestions;
+    };
+    cbs.on_done = [&](const rag::GraphState& final_st) {
+        stream_done = true;
+        EXPECT_EQ(final_st.grade_decision, "fallback");
+    };
+    graph.run_stream(st, std::move(cbs));
+    EXPECT_TRUE(stream_done);
+    EXPECT_TRUE(saw_clarify);
+    EXPECT_EQ(got_hint, "Your query does not match the indexed AI Agents Knowledge Base.");
+    ASSERT_EQ(got_suggestions.size(), 2u);
+}

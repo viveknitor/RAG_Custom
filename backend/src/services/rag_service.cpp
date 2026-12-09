@@ -14,13 +14,16 @@ void RagService::query(const std::string& query_text,
                        const std::string& thread_id,
                        int top_k,
                        std::function<void(GraphState)> cb,
-                       const std::string& kb_id) {
+                       const std::string& kb_id,
+                       QueryOptions opts) {
     GraphState init;
     init.trace_id = "tr_" + drogon::utils::getUuid().substr(0, 12);
     init.thread_id = thread_id.empty() ? ("th_" + drogon::utils::getUuid().substr(0, 8)) : thread_id;
     init.kb_id = kb_id;
     init.query = query_text;
     init.top_k = top_k > 0 ? top_k : 4;
+    init.allow_retry_on_miss = opts.allow_retry_on_miss;
+    init.allow_suggestions = opts.allow_suggestions;
     graph_->run(std::move(init), std::move(cb));
 }
 
@@ -28,13 +31,16 @@ void RagService::query_stream(const std::string& query_text,
                               const std::string& thread_id,
                               int top_k,
                               StreamCallbacks callbacks,
-                              const std::string& kb_id) {
+                              const std::string& kb_id,
+                              QueryOptions opts) {
     GraphState init;
     init.trace_id = "tr_" + drogon::utils::getUuid().substr(0, 12);
     init.thread_id = thread_id.empty() ? ("th_" + drogon::utils::getUuid().substr(0, 8)) : thread_id;
     init.kb_id = kb_id;
     init.query = query_text;
     init.top_k = top_k > 0 ? top_k : 4;
+    init.allow_retry_on_miss = opts.allow_retry_on_miss;
+    init.allow_suggestions = opts.allow_suggestions;
     graph_->run_stream(std::move(init), std::move(callbacks));
 }
 

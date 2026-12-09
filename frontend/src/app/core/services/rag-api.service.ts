@@ -131,6 +131,10 @@ export interface QueryMetrics {
   trace_id: string;
   thread_id: string;
   grade_decision: 'generate' | 'fallback' | string;
+  standalone_query?: string;
+  retry_attempted?: boolean;
+  clarification_hint?: string;
+  suggested_queries?: string[];
   embed_latency_ms: number;
   retrieval_latency_ms: number;
   top_score: number;
@@ -247,6 +251,7 @@ export interface EvalRunDetail {
 export interface StreamHandlers {
   onStep?: (step: string, detail: string) => void;
   onSources?: (sources: RetrievedSource[]) => void;
+  onSuggestions?: (hint: string, suggestions: string[]) => void;
   onToken?: (text: string) => void;
   onMetrics?: (metrics: QueryMetrics) => void;
   onDone?: () => void;
@@ -460,6 +465,7 @@ export class RagApiService {
       (eventName, parsed) => {
         if (eventName === 'state_step') handlers.onStep?.(parsed.step, parsed.detail);
         else if (eventName === 'sources') handlers.onSources?.(parsed.sources ?? []);
+        else if (eventName === 'suggestions') handlers.onSuggestions?.(parsed.hint ?? '', parsed.suggestions ?? []);
         else if (eventName === 'token') handlers.onToken?.(parsed.text ?? '');
         else if (eventName === 'metrics') handlers.onMetrics?.(parsed);
         else if (eventName === 'done') handlers.onDone?.();

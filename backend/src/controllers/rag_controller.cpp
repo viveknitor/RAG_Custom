@@ -71,6 +71,10 @@ void RagController::query(const drogon::HttpRequestPtr& req,
             {"thread_id", st.thread_id},
             {"answer", st.answer},
             {"grade_decision", st.grade_decision},
+            {"standalone_query", st.standalone_query},
+            {"retry_attempted", st.retry_attempted},
+            {"clarification_hint", st.clarification_hint},
+            {"suggested_queries", st.suggested_queries},
             {"steps", st.steps_executed},
             {"sources", sources_to_json(st.sources)},
             {"metrics", {
@@ -149,6 +153,15 @@ void RagController::query_stream(const drogon::HttpRequestPtr& req,
                     holder->stream->send(format_sse("sources", {{"sources", sources_to_json(sources)}}));
                 }
             };
+            cbs.on_suggestions = [holder](const std::string& hint, const std::vector<std::string>& suggestions) {
+                std::lock_guard<std::mutex> lock(holder->mu);
+                if (holder->stream && !holder->closed) {
+                    holder->stream->send(format_sse("suggestions", {
+                        {"hint", hint},
+                        {"suggestions", suggestions}
+                    }));
+                }
+            };
             cbs.on_token = [holder](const std::string& token) {
                 std::lock_guard<std::mutex> lock(holder->mu);
                 if (holder->stream && !holder->closed) {
@@ -162,6 +175,10 @@ void RagController::query_stream(const drogon::HttpRequestPtr& req,
                         {"trace_id", st.trace_id},
                         {"thread_id", st.thread_id},
                         {"grade_decision", st.grade_decision},
+                        {"standalone_query", st.standalone_query},
+                        {"retry_attempted", st.retry_attempted},
+                        {"clarification_hint", st.clarification_hint},
+                        {"suggested_queries", st.suggested_queries},
                         {"embed_latency_ms", st.embed_latency_ms},
                         {"retrieval_latency_ms", st.retrieval_latency_ms},
                         {"top_score", st.top_score},

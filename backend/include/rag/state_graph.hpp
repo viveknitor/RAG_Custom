@@ -30,10 +30,17 @@ struct GraphState {
     int top_k = 4;
     double min_score_threshold = 0.35;
 
+    std::string standalone_query;
+    std::vector<std::string> search_queries;
     std::vector<RetrievedSource> sources;
     std::string grade_decision; // "generate" | "fallback"
     std::string answer;
+    std::string clarification_hint;
+    std::vector<std::string> suggested_queries;
     std::vector<std::string> steps_executed;
+    bool retry_attempted = false;
+    bool allow_retry_on_miss = true;
+    bool allow_suggestions = true;
 
     double embed_latency_ms = 0.0;
     double retrieval_latency_ms = 0.0;
@@ -49,6 +56,9 @@ struct RagPipelineConfig {
     size_t context_char_budget = 24000;
     int max_output_tokens = 4096;
     bool enable_multi_query = true;
+    bool enable_kb_aware_rewrite = true;
+    bool enable_retry_on_miss = true;
+    bool enable_clarification_suggestions = true;
 
     static RagPipelineConfig from_env(const config::EnvConfig& cfg) {
         RagPipelineConfig p;
@@ -56,6 +66,9 @@ struct RagPipelineConfig {
         p.context_char_budget = cfg.context_char_budget;
         p.max_output_tokens = cfg.max_output_tokens;
         p.enable_multi_query = cfg.enable_multi_query;
+        p.enable_kb_aware_rewrite = cfg.enable_kb_aware_rewrite;
+        p.enable_retry_on_miss = cfg.enable_retry_on_miss;
+        p.enable_clarification_suggestions = cfg.enable_clarification_suggestions;
         return p;
     }
 };
@@ -63,13 +76,15 @@ struct RagPipelineConfig {
 struct StreamCallbacks {
     std::function<void(const std::string& step_name, const std::string& detail)> on_step;
     std::function<void(const std::vector<RetrievedSource>& sources)> on_sources;
+    std::function<void(const std::string& hint, const std::vector<std::string>& suggestions)> on_suggestions;
     std::function<void(const std::string& token)> on_token;
     std::function<void(const GraphState& final_state)> on_done;
     std::function<void(const std::string& error)> on_error;
 };
 
 /**
- * @brief Executes the StateGraph workflow: retrieve -> grade_context -> generate | fallback.
+ * @brief Executes the StateGraph workflow:
+ *        prepare_queries -> retrieve -> rerank? -> grade_context -> (rewrite_on_miss? ->) generate | (clarify? ->) fallback.
  */
 class StateGraph {
 public:
@@ -82,6 +97,16 @@ public:
     void run_stream(GraphState initial_state, StreamCallbacks callbacks);
 
 private:
+    struct KbContext {
+        std::string kb_name;
+        std::string topic_focus;
+        std::string description;
+        std::string overview_excerpt;
+        std::vector<std::string> doc_filenames;
+        bool has_indexed_chunks = false;
+        std::string prompt_block;
+    };
+
     struct PreparedQueries {
         std::string standalone_query;
         std::vector<std::string> search_queries;
@@ -91,8 +116,10 @@ private:
     std::string build_system_prompt() const;
     std::string build_user_prompt(const std::string& query, const std::vector<RetrievedSource>& sources) const;
     std::vector<ChatTurn> load_history(const std::string& thread_id) const;
+    KbContext load_kb_context(const std::string& kb_id) const;
     void prepare_search_queries(const std::string& query,
                                 const std::vector<ChatTurn>& history,
+                                const KbContext& kb_ctx,
                                 const std::shared_ptr<IGenerator>& generator,
                                 std::function<void(PreparedQueries)> on_ready);
     void embed_queries_with_cache(const std::shared_ptr<IEmbedder>& embedder,
@@ -109,13 +136,38 @@ private:
                             std::function<void(const std::string&, const std::string&)> on_step,
                             std::function<void()> on_ready);
     void expand_and_pack_sources(GraphState& state) const;
+    void execute_retrieval_pass_async(const std::shared_ptr<GraphState>& state,
+                                      const PreparedQueries& pq,
+                                      const std::shared_ptr<IEmbedder>& embedder,
+                                      const std::shared_ptr<IReranker>& reranker,
+                                      std::function<void(const std::string&, const std::string&)> on_step,
+                                      std::function<void(bool embed_ok, const std::string& embed_err)> on_ready);
     void prepare_context_async(const std::shared_ptr<GraphState>& state,
                                const std::shared_ptr<std::vector<ChatTurn>>& history,
+                               const KbContext& kb_ctx,
                                const std::shared_ptr<IEmbedder>& embedder,
                                const std::shared_ptr<IGenerator>& generator,
                                const std::shared_ptr<IReranker>& reranker,
                                std::function<void(const std::string&, const std::string&)> on_step,
                                std::function<void(bool embed_ok, const std::string& embed_err)> on_ready);
+    void rewrite_on_miss_async(const std::shared_ptr<GraphState>& state,
+                               const KbContext& kb_ctx,
+                               const std::shared_ptr<IEmbedder>& embedder,
+                               const std::shared_ptr<IGenerator>& generator,
+                               const std::shared_ptr<IReranker>& reranker,
+                               std::function<void(const std::string&, const std::string&)> on_step,
+                               std::function<void(bool retried, bool embed_ok, const std::string& embed_err)> on_ready);
+    void generate_fallback_suggestions_async(const std::shared_ptr<GraphState>& state,
+                                             const KbContext& kb_ctx,
+                                             const std::shared_ptr<IGenerator>& generator,
+                                             std::function<void()> on_ready);
+    void resolve_grade_with_retry_async(const std::shared_ptr<GraphState>& state,
+                                        const KbContext& kb_ctx,
+                                        const std::shared_ptr<IEmbedder>& embedder,
+                                        const std::shared_ptr<IGenerator>& generator,
+                                        const std::shared_ptr<IReranker>& reranker,
+                                        std::function<void(const std::string&, const std::string&)> on_step,
+                                        std::function<void(bool pass)> on_graded);
     void persist_turn(const GraphState& state);
     void persist_trace(const GraphState& state);
 

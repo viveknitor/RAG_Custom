@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C++20 RAG Workbench — VP Demo</title>
+  <style>
+    :root {
+      --bg: #F6F8FA;
+      --surface: #FFFFFF;
+      --ink: #14213D;
+      --muted: #526075;
+      --cobalt: #1D4ED8;
+      --cobalt-soft: #EFF4FF;
+      --teal: #0F766E;
+      --teal-soft: #ECFDF5;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --purple: #6D28D9;
+      --purple-soft: #F5F3FF;
+      --rule: #DCE3EC;
+      --font-sans: 'IBM Plex Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 2px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Shell Bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--rule);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .brand-tag {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .tab-btn.active {
+      background: var(--cobalt-soft);
+      color: var(--cobalt);
+      border-color: #BFDBFE;
+    }
+
+    .live-link {
+      text-decoration: none;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .live-link:hover {
+      border-color: var(--cobalt);
+      color: var(--cobalt);
+    }
+
+    /* Main Container */
+    .main {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    .pitch-strip {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pitch-text {
+      margin: 0;
+      max-width: 78ch;
+      font-size: 14px;
+    }
+
+    .fact-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      border: 1px solid var(--rule);
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    /* View Panels */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Architecture Interactive Layout */
+    .flow-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .flow-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .flow-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .flow-btn {
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .flow-btn.active {
+      background: var(--ink);
+      color: #FFFFFF;
+      border-color: var(--ink);
+    }
+
+    .arch-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(290px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .diagram-canvas {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tier {
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--surface);
+    }
+
+    .tier-frontend {
+      background: #F0F6FF;
+      border-color: #BFDBFE;
+    }
+
+    .tier-backend {
+      background: #F9F9F6;
+      border-color: #D6D3CB;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tier-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      margin: 0 0 8px 0;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .pillar {
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 10px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pillar-ingest { background: #EEF8F4; border-color: #A7F3D0; }
+    .pillar-rag { background: #F5F3FF; border-color: #DDD6FE; }
+    .pillar-eval { background: #FEF4F0; border-color: #FED7AA; }
+    .pillar-model { background: #FDF6EC; border-color: #FDE68A; }
+    .pillar-store { background: #F0F7ED; border-color: #BBF7D0; }
+
+    .pillar-title {
+      font-size: 12px;
+      font-weight: 600;
+      margin: 0 0 2px 0;
+    }
+
+    .pillar-ingest .pillar-title { color: var(--teal); }
+    .pillar-rag .pillar-title { color: var(--purple); }
+    .pillar-eval .pillar-title { color: var(--amber); }
+    .pillar-model .pillar-title { color: #9A3412; }
+    .pillar-store .pillar-title { color: #166534; }
+
+    .bridge {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 2px 0;
+    }
+
+    /* Clickable Diagram Nodes */
+    .node {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 5px;
+      padding: 8px 10px;
+      cursor: pointer;
+      color: var(--ink);
+      font: inherit;
+      transition: border-color 120ms ease, background-color 120ms ease;
+    }
+
+    .node:hover {
+      border-color: var(--cobalt);
+    }
+
+    .node.selected {
+      border-color: var(--cobalt);
+      box-shadow: inset 3px 0 0 var(--cobalt);
+      background: #FAFCFF;
+    }
+
+    .node.flow-hit {
+      border-color: var(--teal);
+      background: var(--teal-soft);
+    }
+
+    .node.dimmed {
+      opacity: 0.42;
+    }
+
+    .node-name {
+      display: block;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .node-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .mt-8 { margin-top: 8px; }
+
+    /* Inspector Panel */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 16px;
+      position: sticky;
+      top: 70px;
+    }
+
+    .inspector-head {
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .inspector-group {
+      font-size: 12px;
+      color: var(--cobalt);
+      font-weight: 500;
+    }
+
+    .inspector-title {
+      margin: 2px 0 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .kv-list {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .kv-item dt {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .kv-item dd {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .code-path {
+      display: inline-block;
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    /* Tables & Panels */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .panel h2 {
+      margin: 0 0 4px;
+      font-size: 16px;
+    }
+
+    .panel-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+
+    th {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      background: var(--bg);
+    }
+
+    /* Demo Script Cards */
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .step-box {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-title {
+      font-weight: 600;
+      font-size: 14px;
+      margin: 0;
+    }
+
+    .step-time {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .step-note {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .prompt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .prompt-text {
+      margin: 0;
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .copy-btn {
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--cobalt);
+      color: var(--cobalt);
+    }
+
+    /* Telemetry Strip */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .metric-box {
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 12px;
+      background: var(--bg);
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .metric-val {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 2px 0;
+    }
+
+    .metric-note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .good { color: var(--teal); }
+    .accent { color: var(--cobalt); }
+
+    @media (max-width: 980px) {
+      .arch-grid, .row-3, .row-2, .step-grid, .metric-grid {
+        grid-template-columns: 1fr;
+      }
+      .inspector { position: static; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>C++20 RAG Workbench</h1>
+      <span class="brand-tag">Zero-Python single-binary architecture</span>
+    </div>
+    <nav class="nav-tabs" aria-label="Demo sections">
+      <button type="button" class="tab-btn active" data-view="arch">Architecture</button>
+      <button type="button" class="tab-btn" data-view="mimic">C++ vs Python</button>
+      <button type="button" class="tab-btn" data-view="demo">Live demo script</button>
+      <button type="button" class="tab-btn" data-view="metrics">Telemetry</button>
+      <a class="live-link mono" href="http://localhost:8080/" target="_blank" rel="noopener">Open :8080</a>
+    </nav>
+  </header>
+
+  <main class="main">
+    <section class="pitch-strip" aria-label="Executive summary">
+      <p class="pitch-text">
+        One compiled C++20 server (<span class="mono">rag_server.exe</span>) replaces Python, LangGraph, Celery, and external vector DBs—delivering sub-second in-process hybrid search, multimodal ingestion, and automated evaluation.
+      </p>
+      <div class="fact-pills mono">
+        <span class="pill">32/32 tests pass</span>
+        <span class="pill">1,297 vectors</span>
+        <span class="pill">19 REST/SSE endpoints</span>
+        <span class="pill">12 SQLite tables</span>
+      </div>
+    </section>
+
+    <!-- VIEW 1: INTERACTIVE ARCHITECTURE DIAGRAM -->
+    <section id="view-arch" class="view active" aria-label="Architecture diagram">
+      <div class="flow-bar">
+        <div class="flow-controls">
+          <span class="flow-label">Highlight flow:</span>
+          <button type="button" class="flow-btn active" data-flow="all">All components</button>
+          <button type="button" class="flow-btn" data-flow="ingest">Ingestion path</button>
+          <button type="button" class="flow-btn" data-flow="query">Query + SSE path</button>
+          <button type="button" class="flow-btn" data-flow="eval">Eval + web path</button>
+        </div>
+        <span class="flow-label">Click any box to inspect details</span>
+      </div>
+
+      <div class="arch-grid">
+        <div class="diagram-canvas">
+          <!-- Frontend -->
+          <div class="tier tier-frontend">
+            <div class="tier-title">Frontend: Angular 22, standalone + signals</div>
+            <div class="row-3">
+              <button type="button" class="node" data-id="ui_chat" data-flows="query">
+                <span class="node-name">Chat &amp; citations</span>
+                <span class="node-sub">KB scope, evidence view</span>
+              </button>
+              <button type="button" class="node" data-id="ui_kb" data-flows="ingest">
+                <span class="node-name">Knowledge bases</span>
+                <span class="node-sub">4-agent web builder</span>
+              </button>
+              <button type="button" class="node" data-id="ui_obs" data-flows="eval">
+                <span class="node-name">Observability &amp; evals</span>
+                <span class="node-sub">p50/p95/p99 drill-down</span>
+              </button>
+            </div>
+            <button type="button" class="node mt-8" data-id="ui_api" data-flows="ingest query eval">
+              <span class="node-name">RagApiService</span>
+              <span class="node-sub">HttpClient + fetch SSE stream</span>
+            </button>
+          </div>
+
+          <div class="bridge mono">REST JSON + SSE</div>
+
+          <!-- Backend -->
+          <div class="tier tier-backend">
+            <div class="tier-title">Backend: C++20 Drogon, async HTTP + SSE server (:8080)</div>
+
+            <div class="row-2">
+              <button type="button" class="node" data-id="ctrl" data-flows="ingest query eval">
+                <span class="node-name">REST &amp; SSE controllers</span>
+                <span class="node-sub">Health, Model, Document, KB, Rag, Eval</span>
+              </button>
+              <button type="button" class="node" data-id="static" data-flows="all">
+                <span class="node-name">Static assets</span>
+                <span class="node-sub">Angular dist build</span>
+              </button>
+            </div>
+
+            <div class="row-3">
+              <!-- Pillar I -->
+              <div class="pillar pillar-ingest">
+                <div class="pillar-title">Pillar I: ingestion</div>
+                <button type="button" class="node" data-id="kbb" data-flows="ingest">
+                  <span class="node-name">KnowledgeBaseBuilder</span>
+                  <span class="node-sub">4-agent web curation</span>
+                </button>
+                <button type="button" class="node" data-id="jobq" data-flows="ingest">
+                  <span class="node-name">JobQueue</span>
+                  <span class="node-sub">202 + worker threads</span>
+                </button>
+                <button type="button" class="node" data-id="ingsvc" data-flows="ingest eval">
+                  <span class="node-name">IngestionService</span>
+                  <span class="node-sub">SHA-256 dedup + cache</span>
+                </button>
+                <button type="button" class="node" data-id="coord" data-flows="ingest eval">
+                  <span class="node-name">IngestionCoordinator</span>
+                  <span class="node-sub">text, CSV, DOCX, PDF</span>
+                </button>
+                <button type="button" class="node" data-id="split" data-flows="ingest">
+                  <span class="node-name">Text splitter</span>
+                  <span class="node-sub">headings, code, tables</span>
+                </button>
+              </div>
+
+              <!-- Pillar II & III -->
+              <div class="pillar pillar-rag">
+                <div class="pillar-title">Retrieval (II &amp; III)</div>
+                <button type="button" class="node selected" data-id="sg" data-flows="query eval">
+                  <span class="node-name">StateGraph</span>
+                  <span class="node-sub">prepare, retrieve, pack</span>
+                </button>
+                <button type="button" class="node" data-id="rrf" data-flows="query">
+                  <span class="node-name">Hybrid RRF (k=60)</span>
+                  <span class="node-sub">HNSW + FTS5 BM25</span>
+                </button>
+                <button type="button" class="node" data-id="rerank" data-flows="query">
+                  <span class="node-name">Stage-2 reranker</span>
+                  <span class="node-sub">Gemini or local model</span>
+                </button>
+                <button type="button" class="node" data-id="grade" data-flows="query">
+                  <span class="node-name">Grade &amp; generate</span>
+                  <span class="node-sub">answer or fallback</span>
+                </button>
+              </div>
+
+              <!-- Pillar IV -->
+              <div class="pillar pillar-eval">
+                <div class="pillar-title">Pillar IV: evals</div>
+                <button type="button" class="node" data-id="gdb" data-flows="eval">
+                  <span class="node-name">GoldenDatasetBuilder</span>
+                  <span class="node-sub">5-agent test-set maker</span>
+                </button>
+                <button type="button" class="node" data-id="evalr" data-flows="eval">
+                  <span class="node-name">EvalRunner</span>
+                  <span class="node-sub">IR metrics, LLM judge</span>
+                </button>
+                <button type="button" class="node" data-id="webc" data-flows="ingest eval">
+                  <span class="node-name">WebSearchClient</span>
+                  <span class="node-sub">Serper, Wikipedia, fetch</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Foundation Row -->
+            <div class="row-2">
+              <div class="pillar pillar-model">
+                <div class="pillar-title">Pluggable model, HTTP &amp; resilience</div>
+                <button type="button" class="node" data-id="reg" data-flows="ingest query eval">
+                  <span class="node-name">ModelRegistry</span>
+                  <span class="node-sub">IEmbedder, IGenerator, IReranker</span>
+                </button>
+                <div class="row-2">
+                  <button type="button" class="node" data-id="emb" data-flows="ingest query">
+                    <span class="node-name">GeminiEmbedder</span>
+                    <span class="node-sub">batch 100, 429 retry</span>
+                  </button>
+                  <button type="button" class="node" data-id="gen" data-flows="ingest query eval">
+                    <span class="node-name">GeminiGenerator</span>
+                    <span class="node-sub">SSE, retry, breaker</span>
+                  </button>
+                </div>
+                <button type="button" class="node" data-id="curl" data-flows="ingest query eval">
+                  <span class="node-name">libcurl async HTTP</span>
+                  <span class="node-sub">native CA, HTTPS_PROXY</span>
+                </button>
+              </div>
+
+              <div class="pillar pillar-store">
+                <div class="pillar-title">In-process storage</div>
+                <button type="button" class="node" data-id="sqlite" data-flows="ingest query eval">
+                  <span class="node-name">SqliteStore</span>
+                  <span class="node-sub">WAL, FTS5, embed cache</span>
+                </button>
+                <button type="button" class="node" data-id="hnsw" data-flows="ingest query">
+                  <span class="node-name">HnswVectorIndex</span>
+                  <span class="node-sub">HNSW + compaction</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Component Inspector -->
+        <aside class="inspector" aria-live="polite">
+          <div class="inspector-head">
+            <div class="inspector-group" id="ins-group">Retrieval (II &amp; III)</div>
+            <h2 class="inspector-title" id="ins-title">StateGraph</h2>
+          </div>
+          <dl class="kv-list">
+            <div class="kv-item">
+              <dt>Role</dt>
+              <dd id="ins-role"></dd>
+            </div>
+            <div class="kv-item">
+              <dt>C++20 / Tech Technique</dt>
+              <dd id="ins-tech"></dd>
+            </div>
+            <div class="kv-item">
+              <dt>Mimics</dt>
+              <dd id="ins-mimic"></dd>
+            </div>
+            <div class="kv-item">
+              <dt>Source</dt>
+              <dd><span class="code-path mono" id="ins-file"></span></dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 2: C++ VS PYTHON MIMICRY -->
+    <section id="view-mimic" class="view" aria-label="C++ techniques mimicking Python">
+      <div class="panel">
+        <h2>How we mimicked Python &amp; AI frameworks in C++20</h2>
+        <p class="panel-sub">No Python runtime or Docker vector DB needed—only one compiled C++20 binary.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Python / AI Tool</th>
+                <th>Our C++20 Component</th>
+                <th>Technique Used</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>LangGraph</strong> (nodes, edges, checkpoints)</td>
+                <td class="mono">StateGraph</td>
+                <td>Async Continuation-Passing Style (CPS) lambdas over typed <span class="mono">GraphState</span>, <span class="mono">shared_ptr</span> lifetimes, and SQLite JSON checkpoints.</td>
+              </tr>
+              <tr>
+                <td><strong>LangChain</strong> (model wrappers)</td>
+                <td class="mono">ModelRegistry</td>
+                <td>Pure virtual <span class="mono">IEmbedder</span>, <span class="mono">IGenerator</span>, <span class="mono">IReranker</span> swapped at runtime under <span class="mono">std::mutex</span> (<span class="mono">PUT /api/v1/models</span>).</td>
+              </tr>
+              <tr>
+                <td><strong>Pinecone / Qdrant / Chroma</strong></td>
+                <td class="mono">HnswVectorIndex</td>
+                <td>Header-only <span class="mono">hnswlib</span> + L2-normalized <span class="mono">InnerProductSpace</span>, <span class="mono">std::shared_mutex</span> RW-lock, <span class="mono">BaseFilterFunctor</span> KB filter, and auto-compaction (&gt;20% deleted).</td>
+              </tr>
+              <tr>
+                <td><strong>Elasticsearch + LlamaIndex RRF</strong></td>
+                <td class="mono">Hybrid RRF + SqliteStore</td>
+                <td>HNSW cosine + SQLite <span class="mono">FTS5</span> BM25 fused with RRF (<span class="mono">k=60</span>), neighbor expansion (<span class="mono">+/-1</span>), and <span class="mono">24k</span>-char UTF-8 context packing.</td>
+              </tr>
+              <tr>
+                <td><strong>Unstructured / python-docx</strong></td>
+                <td class="mono">IngestionCoordinator</td>
+                <td>ZIP header scan + <span class="mono">zlib</span> raw DEFLATE for <span class="mono">.docx</span>, RFC CSV parser, HTML state-machine stripper, Gemini Vision <span class="mono">inlineData</span> for PDF/images.</td>
+              </tr>
+              <tr>
+                <td><strong>aiohttp / Tenacity</strong></td>
+                <td class="mono">http_client + CircuitBreaker</td>
+                <td>RAII <span class="mono">libcurl</span> SSE streaming, <span class="mono">429 retryDelay</span> backoff, and mutex-guarded <span class="mono">Closed/Open/Half-Open</span> breaker.</td>
+              </tr>
+              <tr>
+                <td><strong>Celery / BullMQ</strong></td>
+                <td class="mono">JobQueue</td>
+                <td>Detached ingestion worker threads + <span class="mono">202 Accepted</span> + <span class="mono">GET /api/v1/jobs/{id}</span> polling.</td>
+              </tr>
+              <tr>
+                <td><strong>FastAPI / Uvicorn SSE</strong></td>
+                <td class="mono">Drogon Controllers</td>
+                <td>4-thread async event loop + <span class="mono">newAsyncStreamResponse</span> pushing <span class="mono">state_step</span>, <span class="mono">sources</span>, <span class="mono">token</span>, and <span class="mono">metrics</span>.</td>
+              </tr>
+              <tr>
+                <td><strong>CrewAI / Multi-Agent</strong></td>
+                <td class="mono">KB &amp; Dataset Builders</td>
+                <td>Bounded <span class="mono">std::atomic</span> <span class="mono">ScrapeLoop</span> worker pool + role-prompted <span class="mono">json_mode</span> critic agents.</td>
+              </tr>
+              <tr>
+                <td><strong>RAGAS / LangSmith</strong></td>
+                <td class="mono">EvalRunner + query_traces</td>
+                <td>Per-case isolated <span class="mono">thread_id</span>, IR metrics + <span class="mono">Abstention Accuracy</span>, LLM-as-a-Judge, and <span class="mono">p50/p95/p99</span> latency percentiles.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LIVE DEMO SCRIPT -->
+    <section id="view-demo" class="view" aria-label="12-minute live demo script">
+      <div class="panel" style="margin-bottom: 14px;">
+        <h2>Startup command (run from e:\Cpp\backend)</h2>
+        <p class="panel-sub">Builds and starts the single-binary server on port 8080 hosting the Angular UI.</p>
+        <div class="prompt-row mono">
+          <p class="prompt-text">$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"; Set-Location e:\Cpp\backend; .\build\rag_server.exe</p>
+          <button type="button" class="copy-btn" data-copy='$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"; Set-Location e:\Cpp\backend; .\build\rag_server.exe'>Copy</button>
+        </div>
+      </div>
+
+      <div class="step-grid">
+        <div class="step-box">
+          <div class="step-head">
+            <h3 class="step-title">1. Shell &amp; zero-Python hook</h3>
+            <span class="step-time mono">2 min</span>
+          </div>
+          <p class="step-note">Open <span class="mono">http://localhost:8080/</span>. Point to the left rail: active Gemini models and 1,297 vectors loaded directly in C++ RAM.</p>
+        </div>
+
+        <div class="step-box">
+          <div class="step-head">
+            <h3 class="step-title">2. Ingestion &amp; KB builder</h3>
+            <span class="step-time mono">3 min</span>
+          </div>
+          <p class="step-note">Open <strong>Knowledge Bases</strong>. Show auto-generated KB overview or upload a CSV/PDF/PNG (<span class="mono">202 Accepted</span>) / run the 4-agent web builder.</p>
+        </div>
+
+        <div class="step-box">
+          <div class="step-head">
+            <h3 class="step-title">3. Grounded chat, follow-up &amp; gate</h3>
+            <span class="step-time mono">4 min</span>
+          </div>
+          <p class="step-note">Run these 3 queries in <strong>Chat &amp; Citations</strong> (click <em>New chat</em> before #3 to show the <span class="mono">0.35</span> fallback gate):</p>
+          <div class="prompt-row">
+            <p class="prompt-text">How does HnswVectorIndex handle concurrent reads and writes, and what happens during deletions?</p>
+            <button type="button" class="copy-btn" data-copy="How does HnswVectorIndex handle concurrent reads and writes, and what happens during deletions?">Copy</button>
+          </div>
+          <div class="prompt-row">
+            <p class="prompt-text">How does it ensure deleted slots don't degrade memory or search recall over time?</p>
+            <button type="button" class="copy-btn" data-copy="How does it ensure deleted slots don't degrade memory or search recall over time?">Copy</button>
+          </div>
+          <div class="prompt-row">
+            <p class="prompt-text">What is the secret recipe for Martian purple quantum lasagna?</p>
+            <button type="button" class="copy-btn" data-copy="What is the secret recipe for Martian purple quantum lasagna?">Copy</button>
+          </div>
+        </div>
+
+        <div class="step-box">
+          <div class="step-head">
+            <h3 class="step-title">4. Evals &amp; p50/p95/p99 ops</h3>
+            <span class="step-time mono">3 min</span>
+          </div>
+          <p class="step-note">Open <strong>Observability &amp; Evals</strong>. Show TTFT/retrieval percentiles and an <span class="mono">EvalRunner</span> drill-down (<span class="mono">Recall@K</span>, <span class="mono">Faithfulness</span>, <span class="mono">Abstention</span>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: OBSERVED TELEMETRY -->
+    <section id="view-metrics" class="view" aria-label="Observed telemetry">
+      <div class="panel">
+        <h2>Real trace telemetry: C++ local speed vs. cloud API</h2>
+        <p class="panel-sub">Observed values from your live Evidence &amp; Trace panel showing where query latency goes.</p>
+
+        <div class="metric-grid">
+          <div class="metric-box">
+            <div class="metric-label">Local C++ Retrieval (HNSW + FTS5 + RRF)</div>
+            <div class="metric-val good mono">26.83 ms</div>
+            <div class="metric-note">Includes KB filter, HNSW ANN, SQLite FTS5 BM25, chunk fetch, and RRF fusion.</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Cloud Embed + TTFT</div>
+            <div class="metric-val accent mono">518 ms / 805 ms</div>
+            <div class="metric-note">Network round-trip to Gemini embedding &amp; first streamed token arrival.</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Grounding &amp; Token Cost</div>
+            <div class="metric-val mono">0.692 · generate</div>
+            <div class="metric-note">Passed <span class="mono">&gt;= 0.35</span> threshold · <span class="mono">2409</span> in / <span class="mono">730</span> out tokens (<span class="mono">2476 ms</span> total).</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">Embed</td>
+                <td>Time to check SQLite <span class="mono">embedding_cache</span> and call Gemini <span class="mono">gemini-embedding-001</span> if uncached.</td>
+              </tr>
+              <tr>
+                <td class="mono">HNSW Search</td>
+                <td>End-to-end local Stage-1 retrieval (<span class="mono">HnswVectorIndex</span> + <span class="mono">FTS5</span> + chunk reads + RRF).</td>
+              </tr>
+              <tr>
+                <td class="mono">TTFT / Generation</td>
+                <td>Time to First Token vs. total streaming duration from <span class="mono">GeminiGenerator</span>.</td>
+              </tr>
+              <tr>
+                <td class="mono">Top Score / Decision</td>
+                <td>Best chunk relevance score; <span class="mono">&gt;= 0.35</span> triggers <span class="mono">generate</span>, below triggers <span class="mono">fallback</span> abstention.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const COMPONENTS = {
+      ui_chat: {
+        group: 'Frontend: Angular 22',
+        title: 'Chat & citations',
+        role: 'Multi-turn chat workspace with KB scope dropdown, Top-K selector, inline [filename#chunk] citations, and live Evidence & Trace inspector.',
+        tech: 'Angular standalone component + Signals + XSS-safe Markdown renderer + persistent threadId.',
+        mimic: 'ChatGPT / Perplexity grounded citation UI.',
+        file: 'frontend/src/app/features/chat/chat-container.component.ts'
+      },
+      ui_kb: {
+        group: 'Frontend: Angular 22',
+        title: 'Knowledge bases',
+        role: 'Creates isolated Knowledge Bases, runs the 4-agent web builder via SSE, displays KB overviews, and uploads multimodal files.',
+        tech: 'Angular Signals + async upload polling every 1.5s via /api/v1/jobs/{id}.',
+        mimic: 'Dify / LlamaCloud Knowledge Base console.',
+        file: 'frontend/src/app/features/knowledge-bases/knowledge-base-manager.component.ts'
+      },
+      ui_obs: {
+        group: 'Frontend: Angular 22',
+        title: 'Observability & evals',
+        role: 'Displays p50/p95/p99 latency strip, streams 5-agent synthetic eval generation, and drills down into EvalRunner results by category.',
+        tech: 'Angular Signals + computed filters (Needs attention / Passing) + per-case diff view.',
+        mimic: 'LangSmith / RAGAS dashboard.',
+        file: 'frontend/src/app/features/observability/observability-dashboard.component.ts'
+      },
+      ui_api: {
+        group: 'Frontend: Angular 22',
+        title: 'RagApiService',
+        role: 'Single HTTP + SSE client connecting all 3 Angular tabs to the C++ backend over /api/v1/*.',
+        tech: 'HttpClient for REST CRUD + fetch() ReadableStream TextDecoder parser for POST SSE.',
+        mimic: 'Typed API client + SSE event parser.',
+        file: 'frontend/src/app/core/services/rag-api.service.ts'
+      },
+      ctrl: {
+        group: 'Backend: C++20 Drogon (:8080)',
+        title: 'REST & SSE controllers',
+        role: 'Exposes 19 routes across 6 controllers (Health, Model, Document, KB, Rag, Eval) with CORS pre/post handling.',
+        tech: 'Drogon 4-thread event loop + newAsyncStreamResponse + mutex-guarded ResponseStreamPtr.',
+        mimic: 'FastAPI / Uvicorn async REST & SSE endpoints.',
+        file: 'backend/src/controllers/rag_controller.cpp'
+      },
+      static: {
+        group: 'Backend: C++20 Drogon (:8080)',
+        title: 'Static assets',
+        role: 'Serves the compiled Angular SPA directly from Drogon so deployment needs only one server executable.',
+        tech: 'Drogon document_root pointing to ../frontend/dist/frontend/browser.',
+        mimic: 'Nginx / Caddy static frontend hosting.',
+        file: 'backend/config.json'
+      },
+      kbb: {
+        group: 'Pillar I: ingestion',
+        title: 'KnowledgeBaseBuilder',
+        role: '4-stage SSE pipeline: KBPlannerAgent -> WebGathererAgent -> SourceCuratorAgent (quality >= 0.60) -> KBIndexer + Overview.',
+        tech: 'Bounded parallel fetches + json_mode LLM critic + per-KB ingestion.',
+        mimic: 'CrewAI / AutoGen web research agent.',
+        file: 'backend/src/services/kb_builder.cpp'
+      },
+      jobq: {
+        group: 'Pillar I: ingestion',
+        title: 'JobQueue',
+        role: 'Decouples slow PDF/image/rate-limited uploads from HTTP threads by returning 202 Accepted immediately.',
+        tech: 'Detached worker std::thread + std::mutex job status map + /jobs/{id} polling.',
+        mimic: 'Celery / BullMQ background task queue.',
+        file: 'backend/src/services/job_queue.cpp'
+      },
+      ingsvc: {
+        group: 'Pillar I: ingestion',
+        title: 'IngestionService',
+        role: 'Coordinates per-KB SHA-256 deduplication, embedding cache lookups, SQLite/HNSW sync, and tombstone compaction on delete.',
+        tech: 'OpenSSL EVP_sha256 + 1:1 SQLite chunk_id to HNSW label alignment.',
+        mimic: 'LlamaIndex IngestionPipeline.',
+        file: 'backend/src/services/ingestion_service.cpp'
+      },
+      coord: {
+        group: 'Pillar I: ingestion',
+        title: 'IngestionCoordinator',
+        role: 'Routes files by extension into Markdown: CSV tables, HTML, DOCX (zlib XML), PDF/images (Gemini Vision), and code/text.',
+        tech: 'ZIP binary header scan + zlib raw DEFLATE + base64 inlineData Vision prompt.',
+        mimic: 'Unstructured / LlamaParse / python-docx.',
+        file: 'backend/src/services/extractors.cpp'
+      },
+      split: {
+        group: 'Pillar I: ingestion',
+        title: 'Text splitter',
+        role: 'Splits normalized Markdown into 1200-char chunks (180 overlap) while keeping headings, code fences, and table headers intact.',
+        tech: 'State-machine parser tracking #/##/### breadcrumbs + UTF-8 codepoint boundary snapping.',
+        mimic: 'LangChain MarkdownHeaderTextSplitter + RecursiveCharacterTextSplitter.',
+        file: 'backend/src/rag/text_splitter.cpp'
+      },
+      sg: {
+        group: 'Retrieval (II & III)',
+        title: 'StateGraph',
+        role: 'Orchestrates chat turns: loads last 6 turns, rewrites/decomposes queries, retrieves, reranks, packs context, grades, and streams.',
+        tech: 'Async CPS lambdas over GraphState + shared_ptr lifetimes + SQLite checkpoints.',
+        mimic: 'LangGraph StateGraph + SQLite checkpointer.',
+        file: 'backend/src/rag/state_graph.cpp'
+      },
+      rrf: {
+        group: 'Retrieval (II & III)',
+        title: 'Hybrid RRF (k=60)',
+        role: 'Combines HNSW semantic similarity and SQLite FTS5 BM25 keyword rankings across sub-queries with diversity selection.',
+        tech: 'Reciprocal Rank Fusion (k=60) + lexical overlap tie-breaker + round-robin sub-query diversity.',
+        mimic: 'Elasticsearch + Pinecone hybrid retriever.',
+        file: 'backend/src/rag/state_graph.cpp'
+      },
+      rerank: {
+        group: 'Retrieval (II & III)',
+        title: 'Stage-2 reranker',
+        role: 'Optional Stage-2 rescoring of top ~30 candidates down to top_k using Gemini listwise or a local cross-encoder (/rerank).',
+        tech: 'IReranker interface + sigmoid logit normalization + automatic Stage-1 RRF fallback.',
+        mimic: 'Cohere / BGE Cross-Encoder reranker.',
+        file: 'backend/src/rag/reranker.cpp'
+      },
+      grade: {
+        group: 'Retrieval (II & III)',
+        title: 'Grade & generate',
+        role: 'Checks top_score >= 0.35; passing queries stream cited Markdown ([file#chunk]), failing queries route to fallback abstention.',
+        tech: 'Conditional graph branching + +/-1 neighbor chunk merging (24k char budget) + query_traces.',
+        mimic: 'Corrective RAG (CRAG) grading & grounded generation.',
+        file: 'backend/src/rag/state_graph.cpp'
+      },
+      gdb: {
+        group: 'Pillar IV: evals',
+        title: 'GoldenDatasetBuilder',
+        role: '5-agent SSE generator (Planner -> Gatherer -> Generator -> Critic >= 0.70 -> Curator) exporting evals/*.json.',
+        tech: 'Exact quota math + bounded atomic ScrapeLoop + KB-scoped local_docs support.',
+        mimic: 'RAGAS TestsetGenerator.',
+        file: 'backend/src/eval/dataset_builder.cpp'
+      },
+      evalr: {
+        group: 'Pillar IV: evals',
+        title: 'EvalRunner',
+        role: 'Benchmarks Recall@K, Precision@K, MRR, nDCG@K, Citation Validity, Abstention Accuracy, and LLM-as-a-Judge scores.',
+        tech: 'Recursive async continuation chain + per-case thread_id isolation + json_mode judge.',
+        mimic: 'RAGAS / TruLens / LangSmith evaluation suite.',
+        file: 'backend/src/eval/eval_runner.cpp'
+      },
+      webc: {
+        group: 'Pillar IV: evals',
+        title: 'WebSearchClient',
+        role: 'Searches web via Serper (or zero-key Wikipedia fallback) and fetches HTML/PDF/DOCX/image payloads up to 8 MB.',
+        tech: 'Dual CircuitBreakers + magic-byte format detection + C++ HTML tag-stripper.',
+        mimic: 'Tavily / Serper + BeautifulSoup.',
+        file: 'backend/src/eval/web_tools.cpp'
+      },
+      reg: {
+        group: 'Pluggable model, HTTP & resilience',
+        title: 'ModelRegistry',
+        role: 'Holds active IEmbedder, IGenerator, and IReranker instances so models swap at runtime or get mocked in tests.',
+        tech: 'Pure virtual interfaces + std::mutex guarded shared_ptr hot-swap + set_test_models().',
+        mimic: 'LangChain model provider registry.',
+        file: 'backend/src/rag/model_registry.cpp'
+      },
+      emb: {
+        group: 'Pluggable model, HTTP & resilience',
+        title: 'GeminiEmbedder',
+        role: 'Produces 768-dim embeddings via :embedContent and :batchEmbedContents behind IEmbedder.',
+        tech: 'enable_shared_from_this batching (100/req) + 429 retryDelay (2-90s) + CircuitBreaker.',
+        mimic: 'GoogleGenerativeAIEmbeddings.',
+        file: 'backend/src/rag/gemini_embedder.cpp'
+      },
+      gen: {
+        group: 'Pluggable model, HTTP & resilience',
+        title: 'GeminiGenerator',
+        role: 'Handles sync JSON-mode calls, SSE streaming, multimodal inlineData, real TTFT measurement, and token usage parsing.',
+        tech: 'Incremental SSE delta callback + retry on 429/5xx + CircuitBreaker.',
+        mimic: 'ChatGoogleGenerativeAI.',
+        file: 'backend/src/rag/gemini_generator.cpp'
+      },
+      curl: {
+        group: 'Pluggable model, HTTP & resilience',
+        title: 'libcurl async HTTP',
+        role: 'Executes all outbound HTTPS calls with enterprise Windows cert & proxy support and exponential backoff.',
+        tech: 'RAII CurlHeaders + CURLSSLOPT_NATIVE_CA + stream line buffer + Closed/Open/Half-Open breaker.',
+        mimic: 'aiohttp + Tenacity + Resilience4j.',
+        file: 'backend/src/rag/http_client.cpp'
+      },
+      sqlite: {
+        group: 'In-process storage',
+        title: 'SqliteStore',
+        role: 'Stores KBs, docs, chunks, FTS5 BM25 index, embedding_cache BLOBs, chat history, checkpoints, traces, and evals.',
+        tech: 'SQLite3 WAL mode + foreign_keys=ON + FTS5 virtual table + std::mutex thread safety.',
+        mimic: 'PostgreSQL + Elasticsearch BM25 + Redis cache.',
+        file: 'backend/src/storage/sqlite_store.cpp'
+      },
+      hnsw: {
+        group: 'In-process storage',
+        title: 'HnswVectorIndex',
+        role: 'In-memory ANN vector index persisted to data/index.hnsw with concurrent read searches and KB filtering.',
+        tech: 'hnswlib InnerProductSpace + L2 norm + std::shared_mutex + BaseFilterFunctor + compact_if_needed(0.20).',
+        mimic: 'Pinecone / Qdrant / Chroma.',
+        file: 'backend/src/rag/hnsw_index.cpp'
+      }
+    };
+
+    // Top Navigation Tabs
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const views = document.querySelectorAll('.view');
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.view;
+        tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        views.forEach((v) => v.classList.toggle('active', v.id === 'view-' + target));
+      });
+    });
+
+    // Diagram Node Inspector
+    const nodes = document.querySelectorAll('.node');
+    function selectNode(id) {
+      const info = COMPONENTS[id];
+      if (!info) return;
+      nodes.forEach((n) => n.classList.toggle('selected', n.dataset.id === id));
+      document.getElementById('ins-group').textContent = info.group;
+      document.getElementById('ins-title').textContent = info.title;
+      document.getElementById('ins-role').textContent = info.role;
+      document.getElementById('ins-tech').textContent = info.tech;
+      document.getElementById('ins-mimic').textContent = info.mimic;
+      document.getElementById('ins-file').textContent = info.file;
+    }
+
+    nodes.forEach((node) => {
+      node.addEventListener('click', () => selectNode(node.dataset.id));
+    });
+    selectNode('sg');
+
+    // Flow Highlight Filter
+    const flowBtns = document.querySelectorAll('.flow-btn');
+    flowBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const flow = btn.dataset.flow;
+        flowBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        nodes.forEach((n) => {
+          n.classList.remove('flow-hit', 'dimmed');
+          if (flow === 'all') return;
+          const flows = (n.dataset.flows || '').split(' ');
+          if (flows.includes(flow)) n.classList.add('flow-hit');
+          else n.classList.add('dimmed');
+        });
+      });
+    });
+
+    // One-Click Copy for Demo Prompts & Commands
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const text = btn.dataset.copy || '';
+        try {
+          await navigator.clipboard.writeText(text);
+          const prev = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = prev; }, 1200);
+        } catch {
+          btn.textContent = 'Copy manually';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
